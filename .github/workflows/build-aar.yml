@@ -101,11 +101,13 @@ jobs:
       - name: Write libxray.aar.provenance.json
         run: |
           unzip -p libxray.aar jni/arm64-v8a/libgojni.so > libgojni.so
-          XRAY_VERSION_LINE="$(strings libgojni.so | grep -E '^Xray [0-9]+\.' | head -n 1 || true)"
+          XRAY_RUNTIME_VERSION_PROBE="$(strings libgojni.so | grep -E '^Xray [0-9]+\.' | head -n 1 || true)"
+          # core.Version() is formatted at runtime, so the probe above is normally empty;
+          # the Go buildinfo embedded in the .so is the authoritative record of what was built.
+          XRAY_VERSION_LINE="$(go version -m libgojni.so | awk '$1 == "=>" && $2 == "github.com/snels-sm/xray-sqs" { print $2 "@" $3; exit }')"
           if [ -z "$XRAY_VERSION_LINE" ]; then
-            # core.Version() is formatted at runtime, so `strings` shows no "Xray x.y.z"
-            # line; the replacement module's embedded path carries the same commit instead.
-            XRAY_VERSION_LINE="$(strings libgojni.so | grep -oE 'github.com/snels-sm/xray-sqs@v[^/ ]+' | head -n 1 || true)"
+            echo "::error::libgojni.so buildinfo has no snels-sm/xray-sqs replacement line" >&2
+            exit 1
           fi
           jq -n \
             --arg lite_ref "$LITE_REF" \
@@ -120,6 +122,7 @@ jobs:
             --arg built_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg aar_sha256 "$(sha256sum libxray.aar | cut -d' ' -f1)" \
             --arg xray_version "$XRAY_VERSION_LINE" \
+            --arg xray_runtime_version_probe "$XRAY_RUNTIME_VERSION_PROBE" \
             '{
               lite_ref: $lite_ref,
               xray_ref: $xray_ref,
@@ -132,7 +135,8 @@ jobs:
               target: $target,
               built_at: $built_at,
               aar_sha256: $aar_sha256,
-              xray_version: $xray_version
+              xray_version: $xray_version,
+              xray_runtime_version_probe: $xray_runtime_version_probe
             }' > libxray.aar.provenance.json
           cat libxray.aar.provenance.json
 
