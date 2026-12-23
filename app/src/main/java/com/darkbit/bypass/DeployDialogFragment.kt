@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.DialogFragment
@@ -46,12 +47,24 @@ class DeployDialogFragment : DialogFragment() {
     private lateinit var etVpsPassword: EditText
 
     // Form inputs step 2
+    private lateinit var rgTransport: RadioGroup
+    private lateinit var layoutStep2S3: View
+    private lateinit var layoutStep2Ymq: View
     private lateinit var etS3Endpoint: EditText
     private lateinit var etS3Region: EditText
     private lateinit var etS3Bucket: EditText
     private lateinit var etS3AccessKey: EditText
     private lateinit var etS3SecretKey: EditText
     private lateinit var etClientId: EditText
+    private lateinit var etYmqRegion: EditText
+    private lateinit var etYmqEndpoint: EditText
+    private lateinit var etYmqAccessKey: EditText
+    private lateinit var etYmqSecretKey: EditText
+    private lateinit var etYmqQueueUp: EditText
+    private lateinit var etYmqQueueDown: EditText
+
+    // Queue name (not a URL) as accepted by the core's provisioning: <= 80 chars, letters/digits/_/-
+    private val ymqQueueNameRegex = Regex("^[A-Za-z0-9_-]{1,80}$")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +108,19 @@ class DeployDialogFragment : DialogFragment() {
         etS3SecretKey = view.findViewById(R.id.etS3SecretKey)
         etClientId = view.findViewById(R.id.etClientId)
 
+        // Transport selector and step 2 containers
+        rgTransport = view.findViewById(R.id.rgTransport)
+        layoutStep2S3 = view.findViewById(R.id.layoutStep2S3)
+        layoutStep2Ymq = view.findViewById(R.id.layoutStep2Ymq)
+
+        // Inputs Step 2 (YMQ)
+        etYmqRegion = view.findViewById(R.id.etYmqRegion)
+        etYmqEndpoint = view.findViewById(R.id.etYmqEndpoint)
+        etYmqAccessKey = view.findViewById(R.id.etYmqAccessKey)
+        etYmqSecretKey = view.findViewById(R.id.etYmqSecretKey)
+        etYmqQueueUp = view.findViewById(R.id.etYmqQueueUp)
+        etYmqQueueDown = view.findViewById(R.id.etYmqQueueDown)
+
         // Load saved fields
         val prefs = context?.getSharedPreferences("deploy_prefs", android.content.Context.MODE_PRIVATE)
         if (prefs != null) {
@@ -108,7 +134,20 @@ class DeployDialogFragment : DialogFragment() {
             etS3AccessKey.setText(prefs.getString("s3_access", ""))
             etS3SecretKey.setText(prefs.getString("s3_secret", ""))
             etClientId.setText(prefs.getString("client_id", "4"))
+            etYmqRegion.setText(prefs.getString("ymq_region", "ru-central1"))
+            etYmqEndpoint.setText(prefs.getString("ymq_endpoint", ""))
+            etYmqAccessKey.setText(prefs.getString("ymq_access", ""))
+            etYmqSecretKey.setText(prefs.getString("ymq_secret", ""))
+            etYmqQueueUp.setText(prefs.getString("ymq_up", ""))
+            etYmqQueueDown.setText(prefs.getString("ymq_down", ""))
         }
+
+        // Transport selector: restore the saved choice first, then react to user changes
+        rgTransport.check(
+            if (prefs?.getString("deploy_transport", "s3") == "ymq") R.id.rbTransportYmq else R.id.rbTransportS3
+        )
+        applyTransport()
+        rgTransport.setOnCheckedChangeListener { _, _ -> applyTransport() }
 
         // Setup Buttons
         btnClose.setOnClickListener {
@@ -147,7 +186,7 @@ class DeployDialogFragment : DialogFragment() {
                 btnClose.visibility = View.VISIBLE
             }
             2 -> {
-                tvStepSub.text = "Шаг 2 из 3: Настройка S3 Хранилища"
+                applyTransport()
                 layoutStep1.visibility = View.GONE
                 layoutStep2.visibility = View.VISIBLE
                 layoutStep3.visibility = View.GONE
@@ -165,6 +204,16 @@ class DeployDialogFragment : DialogFragment() {
                 btnClose.visibility = View.GONE // Prevent closing during install
             }
         }
+    }
+
+    private fun isYmqTransport(): Boolean = rgTransport.checkedRadioButtonId == R.id.rbTransportYmq
+
+    /** Shows the fields of the selected transport and keeps the step-2 subtitle in sync. */
+    private fun applyTransport() {
+        val isYmq = isYmqTransport()
+        layoutStep2S3.visibility = if (isYmq) View.GONE else View.VISIBLE
+        layoutStep2Ymq.visibility = if (isYmq) View.VISIBLE else View.GONE
+        tvStepSub.text = if (isYmq) "Шаг 2 из 3: Настройка YMQ" else "Шаг 2 из 3: Настройка S3 Хранилища"
     }
 
     private fun handleNext() {
@@ -212,6 +261,10 @@ class DeployDialogFragment : DialogFragment() {
     }
 
     private fun validateStep2(): Boolean {
+        if (isYmqTransport()) {
+            return validateStep2Ymq()
+        }
+
         val endpoint = etS3Endpoint.text.toString().trim()
         val region = etS3Region.text.toString().trim()
         val bucket = etS3Bucket.text.toString().trim()
@@ -246,6 +299,42 @@ class DeployDialogFragment : DialogFragment() {
         return true
     }
 
+    private fun validateStep2Ymq(): Boolean {
+        val accessKey = etYmqAccessKey.text.toString().trim()
+        val secretKey = etYmqSecretKey.text.toString().trim()
+        val queueUp = etYmqQueueUp.text.toString().trim()
+        val queueDown = etYmqQueueDown.text.toString().trim()
+
+        if (accessKey.isEmpty()) {
+            Toast.makeText(context, "Введите Access Key ID", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (secretKey.isEmpty()) {
+            Toast.makeText(context, "Введите Secret Access Key", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (queueUp.isEmpty()) {
+            Toast.makeText(context, "Введите очередь UP (имя или URL)", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (queueDown.isEmpty()) {
+            Toast.makeText(context, "Введите очередь DOWN (имя или URL)", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (queueUp == queueDown) {
+            Toast.makeText(context, "Очереди UP и DOWN должны быть разными", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        // A full URL is taken as is; a bare name must satisfy the core's provisioning rules
+        for (queue in listOf(queueUp, queueDown)) {
+            if (!queue.contains("://") && !ymqQueueNameRegex.matches(queue)) {
+                Toast.makeText(context, "Имя очереди: до 80 символов, буквы, цифры, _ и -", Toast.LENGTH_SHORT).show()
+                return false
+            }
+        }
+        return true
+    }
+
     private fun startInstallation() {
         val vpsIp = etVpsIp.text.toString().trim()
         val vpsPort = etVpsPort.text.toString().trim().toIntOrNull() ?: 22
@@ -272,6 +361,13 @@ class DeployDialogFragment : DialogFragment() {
             ?.putString("s3_access", s3Access)
             ?.putString("s3_secret", s3Secret)
             ?.putString("client_id", clientId)
+            ?.putString("deploy_transport", if (isYmqTransport()) "ymq" else "s3")
+            ?.putString("ymq_region", etYmqRegion.text.toString().trim())
+            ?.putString("ymq_endpoint", etYmqEndpoint.text.toString().trim())
+            ?.putString("ymq_access", etYmqAccessKey.text.toString().trim())
+            ?.putString("ymq_secret", etYmqSecretKey.text.toString().trim())
+            ?.putString("ymq_up", etYmqQueueUp.text.toString().trim())
+            ?.putString("ymq_down", etYmqQueueDown.text.toString().trim())
             ?.apply()
 
         tvConsoleLog.text = "Запуск развертывания...\nПодключение к $vpsIp:$vpsPort по SSH...\n"
