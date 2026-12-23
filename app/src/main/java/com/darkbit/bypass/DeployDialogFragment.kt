@@ -17,6 +17,7 @@ import kotlinx.coroutines.*
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.UUID
 
 class DeployDialogFragment : DialogFragment() {
 
@@ -348,6 +349,16 @@ class DeployDialogFragment : DialogFragment() {
         val s3Secret = etS3SecretKey.text.toString().trim()
         val clientId = etClientId.text.toString().trim()
 
+        val isYmq = isYmqTransport()
+        val ymqRegion = etYmqRegion.text.toString().trim()
+        val ymqEndpoint = etYmqEndpoint.text.toString().trim()
+        val ymqAccess = etYmqAccessKey.text.toString().trim()
+        val ymqSecret = etYmqSecretKey.text.toString().trim()
+        val ymqUp = etYmqQueueUp.text.toString().trim()
+        val ymqDown = etYmqQueueDown.text.toString().trim()
+        // Client VLESS identity: generated here, baked into the server config by the install script
+        val ymqUuid = if (isYmq) UUID.randomUUID().toString() else null
+
         // Save fields to preferences
         context?.getSharedPreferences("deploy_prefs", android.content.Context.MODE_PRIVATE)
             ?.edit()
@@ -374,6 +385,7 @@ class DeployDialogFragment : DialogFragment() {
 
         deployJob = deployScope.launch {
             var success = false
+            var vlessEncryption: String? = null
             withContext(Dispatchers.IO) {
                 var session: Session? = null
                 var channel: ChannelExec? = null
@@ -386,15 +398,28 @@ class DeployDialogFragment : DialogFragment() {
 
                     updateLog("Успешно подключено по SSH!\nОтправка скрипта установки...")
 
-                    val installScript = buildInstallScript(
-                        clientId = clientId,
-                        s3Bucket = s3Bucket,
-                        s3Region = s3Region,
-                        s3Endpoint = s3Endpoint,
-                        s3AccessKey = s3Access,
-                        s3SecretKey = s3Secret,
-                        vpsIp = vpsIp
-                    )
+                    val installScript = if (isYmq) {
+                        YmqDeploy.installScript(
+                            requireContext(),
+                            ymqUuid!!,
+                            ymqUp,
+                            ymqDown,
+                            ymqRegion,
+                            ymqEndpoint,
+                            ymqAccess,
+                            ymqSecret
+                        )
+                    } else {
+                        buildInstallScript(
+                            clientId = clientId,
+                            s3Bucket = s3Bucket,
+                            s3Region = s3Region,
+                            s3Endpoint = s3Endpoint,
+                            s3AccessKey = s3Access,
+                            s3SecretKey = s3Secret,
+                            vpsIp = vpsIp
+                        )
+                    }
 
                     channel = session.openChannel("exec") as ChannelExec
                     // Combine stdout and stderr
@@ -407,10 +432,18 @@ class DeployDialogFragment : DialogFragment() {
                     val reader = BufferedReader(InputStreamReader(inStream))
                     var line: String?
                     while (reader.readLine().also { line = it } != null) {
-                        if (line!!.contains("=== DEPLOYMENT_SUCCESS ===")) {
+                        val consoleLine = line!!
+                        // The server hands the client key back as a hidden marker line
+                        if (consoleLine.startsWith("=== VLESS_ENCRYPTION ===")) {
+                            vlessEncryption = consoleLine.removePrefix("=== VLESS_ENCRYPTION ===").trim()
+                        }
+                        if (consoleLine.contains("=== DEPLOYMENT_SUCCESS ===")) {
                             success = true
                         }
-                        updateLog(line!!)
+                        // `=== VLESS_*` lines carry key material: captured above, never shown on screen
+                        if (!consoleLine.startsWith("=== VLESS_")) {
+                            updateLog(consoleLine)
+                        }
                     }
 
                     // Check exit status
@@ -441,17 +474,37 @@ class DeployDialogFragment : DialogFragment() {
             btnClose.visibility = View.VISIBLE
             btnNext.visibility = View.VISIBLE
 
+            // A YMQ deployment is only complete once the server returned the VLESS encryption
+            if (success && isYmq && vlessEncryption.isNullOrBlank()) {
+                updateLog("\nОшибка: сервер не вернул VLESS encryption")
+                success = false
+            }
+
             if (success) {
                 updateLog("\n=== РАЗВЕРТЫВАНИЕ ЗАВЕРШЕНО УСПЕШНО! ===")
                 btnNext.text = "Готово"
-                createClientProfile(
-                    s3Endpoint = s3Endpoint,
-                    s3Region = s3Region,
-                    s3Bucket = s3Bucket,
-                    s3Access = s3Access,
-                    s3Secret = s3Secret,
-                    clientId = clientId
-                )
+                if (isYmq) {
+                    createYmqClientProfile(
+                        vpsIp = vpsIp,
+                        uuid = ymqUuid!!,
+                        vlessEncryption = vlessEncryption!!,
+                        up = ymqUp,
+                        down = ymqDown,
+                        region = ymqRegion,
+                        endpoint = ymqEndpoint,
+                        accessKey = ymqAccess,
+                        secretKey = ymqSecret
+                    )
+                } else {
+                    createClientProfile(
+                        s3Endpoint = s3Endpoint,
+                        s3Region = s3Region,
+                        s3Bucket = s3Bucket,
+                        s3Access = s3Access,
+                        s3Secret = s3Secret,
+                        clientId = clientId
+                    )
+                }
                 onDeploymentSuccess?.invoke()
             } else {
                 updateLog("\n=== РАЗВЕРТЫВАНИЕ ЗАВЕРШИЛОСЬ ОШИБКОЙ! ===")
@@ -581,10 +634,52 @@ class DeployDialogFragment : DialogFragment() {
             // Save active config preference
             context?.getSharedPreferences("vpn_prefs", android.content.Context.MODE_PRIVATE)
                 ?.edit()
-                ?.putString("active_config", fileName)
+                ?.putString("active_config_name", fileName)
                 ?.apply()
 
             Toast.makeText(context, "Профиль $fileName успешно добавлен и выбран!", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "Ошибка сохранения профиля: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun createYmqClientProfile(
+        vpsIp: String,
+        uuid: String,
+        vlessEncryption: String,
+        up: String,
+        down: String,
+        region: String,
+        endpoint: String,
+        accessKey: String,
+        secretKey: String
+    ) {
+        try {
+            val configsDir = File(context?.filesDir, "configs")
+            if (!configsDir.exists()) {
+                configsDir.mkdirs()
+            }
+            val fileName = YmqDeploy.profileFileName(up)
+            val profile = YmqDeploy.clientProfile(
+                vpsIp = vpsIp,
+                uuid = uuid,
+                encryption = vlessEncryption,
+                up = up,
+                down = down,
+                region = region,
+                endpoint = endpoint,
+                accessKey = accessKey,
+                secretKey = secretKey
+            )
+            File(configsDir, fileName).writeText(profile)
+
+            // Select the new profile so the next connect uses it without a tap on the list
+            context?.getSharedPreferences("vpn_prefs", android.content.Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putString("active_config_name", fileName)
+                ?.apply()
+
+            Toast.makeText(context, "Профиль $fileName добавлен и выбран", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(context, "Ошибка сохранения профиля: ${e.message}", Toast.LENGTH_SHORT).show()
         }

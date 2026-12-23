@@ -152,6 +152,14 @@ class MainActivity : AppCompatActivity() {
             val dialog = DeployDialogFragment().apply {
                 onDeploymentSuccess = {
                     runOnUiThread {
+                        // The wizard already selected the new profile: point the next connect at it
+                        getActiveConfigName()
+                            ?.let { name -> File(File(filesDir, "configs"), name) }
+                            ?.takeIf { it.exists() }
+                            ?.let {
+                                configFile = it
+                                binding.tvConfigName.text = it.name
+                            }
                         populateProfiles()
                     }
                 }
