@@ -11,8 +11,8 @@ android {
         applicationId "com.darkbit.bypass"
         minSdk 21
         targetSdk 35
-        versionCode 16
-        versionName "1.2.0"
+        versionCode 17
+        versionName "1.2.1"
     }
 
     buildTypes {
@@ -60,4 +60,7 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
     implementation 'com.github.mwiede:jsch:0.2.20'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }
