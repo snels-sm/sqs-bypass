@@ -1,0 +1,143 @@
+# Builds libxray.aar for app/libs/ from 2dust/AndroidLibXrayLite with
+# github.com/xtls/xray-core replaced by the snels-sm/xray-sqs fork (ymq transport).
+#
+# Triggers: a push that touches this file (workflow_dispatch needs the workflow to
+# exist on the default branch, which a fork's feature branch cannot satisfy), or a
+# manual workflow_dispatch with xray_ref / lite_ref overrides of the pinned refs.
+# Artifact "libxray-aar": libxray.aar and libxray.aar.provenance.json, ready for app/libs/.
+name: build-aar
+
+on:
+  push:
+    branches: [sqs-implemetnation, main]
+    paths: ['.github/workflows/build-aar.yml']
+  workflow_dispatch:
+    inputs:
+      xray_ref:
+        description: 'snels-sm/xray-sqs commit SHA the core is built from'
+        type: string
+        required: false
+      lite_ref:
+        description: '2dust/AndroidLibXrayLite commit SHA to build'
+        type: string
+        required: false
+
+env:
+  XRAY_REF: e60b63aa72a37ae37913d856af565d8a974c1ca7
+  LITE_REF: 2588aa7d8eb8879a05ba98f263d13faf4facdaf1
+  X_MOBILE: v0.0.0-20261117202452-47699113848a
+  NDK: 29.0.14206865
+  CMDLINE: 14742923
+  # Fetch snels-sm/* straight from GitHub, bypassing the module proxy and checksum DB.
+  GOPRIVATE: github.com/snels-sm
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Resolve refs (dispatch inputs override the pinned defaults)
+        run: |
+          XRAY_REF="${{ inputs.xray_ref || env.XRAY_REF }}"
+          LITE_REF="${{ inputs.lite_ref || env.LITE_REF }}"
+          echo "XRAY_REF=$XRAY_REF" >> "$GITHUB_ENV"
+          echo "LITE_REF=$LITE_REF" >> "$GITHUB_ENV"
+
+      - name: Check out AndroidLibXrayLite
+        uses: actions/checkout@v6
+        with:
+          repository: 2dust/AndroidLibXrayLite
+          ref: ${{ env.LITE_REF }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@${X_MOBILE}
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: ${{ env.CMDLINE }}
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Install NDK
+        run: |
+          yes | sdkmanager --channel=0 --install "ndk;${NDK}"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK}" >> "$GITHUB_ENV"
+
+      - name: Replace xray-core with snels-sm/xray-sqs
+        run: |
+          go mod edit -replace "github.com/xtls/xray-core=github.com/snels-sm/xray-sqs@${XRAY_REF}"
+          # go mod tidy rewrites the commit hash in the replace directive to the
+          # pseudo-version Go assigns to it, which the provenance records below.
+          go mod tidy
+          grep -n '^replace' go.mod
+
+      - name: gomobile init
+        run: gomobile init
+
+      - name: gomobile bind
+        run: |
+          BUILD_MARKER="${XRAY_REF:0:8}"
+          gomobile bind -v -androidapi 21 -trimpath -target=android/arm64 \
+            -ldflags="-s -w -buildid= -checklinkname=0 -X github.com/xtls/xray-core/core.build=${BUILD_MARKER}" \
+            -o libxray.aar ./
+
+      - name: Record the resolved replacement
+        run: |
+          go list -m -json github.com/xtls/xray-core > replace.json
+          cat replace.json
+
+      - name: Write libxray.aar.provenance.json
+        run: |
+          unzip -p libxray.aar jni/arm64-v8a/libgojni.so > libgojni.so
+          XRAY_VERSION_LINE="$(strings libgojni.so | grep -E '^Xray [0-9]+\.' | head -n 1 || true)"
+          if [ -z "$XRAY_VERSION_LINE" ]; then
+            # core.Version() is formatted at runtime, so `strings` shows no "Xray x.y.z"
+            # line; the replacement module's embedded path carries the same commit instead.
+            XRAY_VERSION_LINE="$(strings libgojni.so | grep -oE 'github.com/snels-sm/xray-sqs@v[^/ ]+' | head -n 1 || true)"
+          fi
+          jq -n \
+            --arg lite_ref "$LITE_REF" \
+            --arg xray_ref "$XRAY_REF" \
+            --arg xray_module github.com/xtls/xray-core \
+            --arg xray_replace_version "$(jq -r .Replace.Version replace.json)" \
+            --arg go "$(go version)" \
+            --arg x_mobile "$X_MOBILE" \
+            --arg ndk "$NDK" \
+            --argjson androidapi 21 \
+            --arg target android/arm64 \
+            --arg built_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg aar_sha256 "$(sha256sum libxray.aar | cut -d' ' -f1)" \
+            --arg xray_version "$XRAY_VERSION_LINE" \
+            '{
+              lite_ref: $lite_ref,
+              xray_ref: $xray_ref,
+              xray_module: $xray_module,
+              xray_replace_version: $xray_replace_version,
+              go: $go,
+              x_mobile: $x_mobile,
+              ndk: $ndk,
+              androidapi: $androidapi,
+              target: $target,
+              built_at: $built_at,
+              aar_sha256: $aar_sha256,
+              xray_version: $xray_version
+            }' > libxray.aar.provenance.json
+          cat libxray.aar.provenance.json
+
+      - name: Upload libxray-aar
+        uses: actions/upload-artifact@v4
+        with:
+          name: libxray-aar
+          path: |
+            libxray.aar
+            libxray.aar.provenance.json
+          if-no-files-found: error
