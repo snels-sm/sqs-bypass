@@ -149,7 +149,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- STEP 2: S3 Form -->
+        <!-- STEP 2: Transport selector + S3 / YMQ form -->
         <ScrollView
             android:id="@+id/layoutStep2"
             android:layout_width="match_parent"
@@ -163,111 +163,274 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <TextView
+                <!-- Transport selector (same segmented style as the connection-mode switch) -->
+                <RadioGroup
+                    android:id="@+id/rgTransport"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:orientation="horizontal"
+                    android:background="@drawable/bg_log_filter_group"
+                    android:padding="4dp"
+                    android:layout_marginBottom="16dp">
+
+                    <RadioButton
+                        android:id="@+id/rbTransportS3"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_log_filter_option"
+                        android:button="@null"
+                        android:checked="true"
+                        android:gravity="center"
+                        android:minHeight="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="S3 (объектное хранилище)"
+                        android:textColor="@color/log_filter_text"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif-medium" />
+
+                    <RadioButton
+                        android:id="@+id/rbTransportYmq"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_log_filter_option"
+                        android:button="@null"
+                        android:gravity="center"
+                        android:minHeight="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="YMQ (очереди сообщений)"
+                        android:textColor="@color/log_filter_text"
+                        android:textSize="13sp"
+                        android:fontFamily="sans-serif-medium" />
+                </RadioGroup>
+
+                <!-- S3 fields -->
+                <LinearLayout
+                    android:id="@+id/layoutStep2S3"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Введите параметры подключения к S3 бакету (например, Yandex Cloud, VK Cloud и др.):"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp"
-                    android:layout_marginBottom="16dp" />
+                    android:orientation="vertical">
 
-                <!-- S3 Endpoint -->
-                <EditText
-                    android:id="@+id/etS3Endpoint"
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Введите параметры подключения к S3 бакету (например, Yandex Cloud, VK Cloud и др.):"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="16dp" />
+
+                    <!-- S3 Endpoint -->
+                    <EditText
+                        android:id="@+id/etS3Endpoint"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="S3 Endpoint (например, https://s3.yandexcloud.net)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="textUri"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- S3 Region -->
+                    <EditText
+                        android:id="@+id/etS3Region"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Регион S3 (например, ru-central1)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- S3 Bucket -->
+                    <EditText
+                        android:id="@+id/etS3Bucket"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Имя бакета (например, my-vpn-bucket)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- S3 Access Key ID -->
+                    <EditText
+                        android:id="@+id/etS3AccessKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="S3 Access Key ID"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- S3 Secret Access Key -->
+                    <EditText
+                        android:id="@+id/etS3SecretKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="S3 Secret Access Key"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- Client ID -->
+                    <EditText
+                        android:id="@+id/etClientId"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="ID клиента (по умолчанию 4)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:text="4"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+                </LinearLayout>
+
+                <!-- YMQ fields -->
+                <LinearLayout
+                    android:id="@+id/layoutStep2Ymq"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="S3 Endpoint (например, https://s3.yandexcloud.net)"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="textUri"
-                    android:maxLines="1"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
 
-                <!-- S3 Region -->
-                <EditText
-                    android:id="@+id/etS3Region"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="Регион S3 (например, ru-central1)"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Введите параметры Yandex Message Queue (или SQS-совместимого сервиса):"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="16dp" />
 
-                <!-- S3 Bucket -->
-                <EditText
-                    android:id="@+id/etS3Bucket"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="Имя бакета (например, my-vpn-bucket)"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    <!-- YMQ Region -->
+                    <EditText
+                        android:id="@+id/etYmqRegion"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Регион (например, ru-central1)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:text="ru-central1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
 
-                <!-- S3 Access Key ID -->
-                <EditText
-                    android:id="@+id/etS3AccessKey"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="S3 Access Key ID"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    <!-- YMQ Endpoint (empty = Yandex Cloud default) -->
+                    <EditText
+                        android:id="@+id/etYmqEndpoint"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Endpoint (по умолчанию https://message-queue.api.cloud.yandex.net)"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="textUri"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
 
-                <!-- S3 Secret Access Key -->
-                <EditText
-                    android:id="@+id/etS3SecretKey"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="S3 Secret Access Key"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    <!-- YMQ Access Key ID -->
+                    <EditText
+                        android:id="@+id/etYmqAccessKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Access Key ID сервисного аккаунта"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
 
-                <!-- Client ID -->
-                <EditText
-                    android:id="@+id/etClientId"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/profile_item_bg"
-                    android:paddingHorizontal="16dp"
-                    android:hint="ID клиента (по умолчанию 4)"
-                    android:textColorHint="@color/text_muted"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:inputType="number"
-                    android:maxLines="1"
-                    android:text="4"
-                    android:layout_marginBottom="12dp"
-                    android:importantForAutofill="no"/>
+                    <!-- YMQ Secret Access Key -->
+                    <EditText
+                        android:id="@+id/etYmqSecretKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Secret Access Key"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
 
+                    <!-- YMQ Queue UP -->
+                    <EditText
+                        android:id="@+id/etYmqQueueUp"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Очередь UP: имя (создастся при роли ymq.admin) или полный URL"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+
+                    <!-- YMQ Queue DOWN -->
+                    <EditText
+                        android:id="@+id/etYmqQueueDown"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/profile_item_bg"
+                        android:paddingHorizontal="16dp"
+                        android:hint="Очередь DOWN: имя или полный URL"
+                        android:textColorHint="@color/text_muted"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:inputType="text"
+                        android:maxLines="1"
+                        android:layout_marginBottom="12dp"
+                        android:importantForAutofill="no"/>
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
 
