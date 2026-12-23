@@ -1,0 +1,49 @@
+# Builds the app's APKs from the committed Gradle wrapper and app/libs/libxray.aar:
+# debug and unsigned release (R8/minified per app/build.gradle), on every push to the
+# integration branches, on pull requests, and on manual workflow_dispatch.
+#
+# No signing, no secrets, no GitHub Release: artifacts are for verification only
+# (device-QA uses a locally built APK - the runner's debug key would collide on
+# `adb install -r` with a locally signed install).
+name: build-apk
+
+on:
+  push:
+    branches: [sqs-implemetnation, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+
+      - name: Build debug and release APKs
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
