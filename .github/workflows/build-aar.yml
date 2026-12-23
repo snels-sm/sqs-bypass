@@ -69,7 +69,10 @@ jobs:
 
       - name: Install NDK
         run: |
-          yes | sdkmanager --channel=0 --install "ndk;${NDK}"
+          # `yes |` breaks under pipefail: yes exits 1 on EPIPE as soon as sdkmanager
+          # closes stdin, failing the step even though the install succeeded.
+          printf 'y\ny\ny\ny\ny\ny\ny\ny\n' | sdkmanager --channel=0 --install "ndk;${NDK}"
+          test -d "$ANDROID_HOME/ndk/${NDK}"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/${NDK}" >> "$GITHUB_ENV"
 
       - name: Replace xray-core with snels-sm/xray-sqs
