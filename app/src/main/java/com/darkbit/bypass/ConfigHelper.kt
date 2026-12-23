@@ -61,3 +61,21 @@ object ConfigHelper {
         return json.toString() to endpoint
     }
 }
+
+object ProfileTransport {
+    fun label(configJson: String): String {
+        return try {
+            val outbounds = JSONObject(configJson).optJSONArray("outbounds")
+            val outbound = if (outbounds != null && outbounds.length() > 0) outbounds.getJSONObject(0) else JSONObject()
+            val protocol = outbound.optString("protocol", "")
+            if (protocol == "fedarisha") {
+                "S3"
+            } else {
+                val network = outbound.optJSONObject("streamSettings")?.optString("network", "") ?: ""
+                if (!network.isNullOrBlank()) network.uppercase() else protocol.uppercase()
+            }
+        } catch (e: Exception) {
+            "?"
+        }
+    }
+}
