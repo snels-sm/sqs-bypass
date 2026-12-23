@@ -980,10 +980,12 @@ class MainActivity : AppCompatActivity() {
             val btnDelete = itemView.findViewById<View>(R.id.btnDeleteProfile)
 
             val isActive = (file.name == activeName)
+            val label = ProfileTransport.label(file.readText())
             itemView.tag = file.name
             itemView.isSelected = isActive
             tvProfileName.text = file.name
-            tvProfileStatus.visibility = if (isActive) View.VISIBLE else View.GONE
+            tvProfileStatus.text = if (isActive) "Активный · $label" else label
+            tvProfileStatus.visibility = View.VISIBLE
 
             val selectListener = View.OnClickListener {
                 if (isConnected) {
