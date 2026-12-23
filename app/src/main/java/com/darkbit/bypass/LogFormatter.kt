@@ -42,6 +42,9 @@ object LogFormatter {
         Regex("""^\.\.\.\s+\d+\s+more"""),
     )
 
+    // ymq core events: transport/internet/ymq (dialer.go, conn.go, provision.go, hub.go, poller.go);
+    // dial errors also surface via app/proxyman/outbound handler logs. Order matters: first match wins,
+    // so the gap/idle timeout rules must precede the generic "is torn down" rule.
     private val messageRules: List<Triple<Regex, String, LogLevel>> = listOf(
         Triple(Regex("Starting proxy mode", RegexOption.IGNORE_CASE), "Запускаем режим прокси…", LogLevel.INFO),
         Triple(Regex("Starting local SOCKS proxy", RegexOption.IGNORE_CASE), "Запускаем локальный SOCKS-прокси…", LogLevel.INFO),
@@ -63,6 +66,20 @@ object LogFormatter {
         Triple(Regex("Failed to add allowed application (.+): (.+)", RegexOption.IGNORE_CASE), "Не удалось добавить приложение в туннель", LogLevel.WARNING),
         Triple(Regex("Failed to exclude application (.+): (.+)", RegexOption.IGNORE_CASE), "Не удалось исключить приложение из туннеля", LogLevel.WARNING),
         Triple(Regex("Failed to exclude app from VPN", RegexOption.IGNORE_CASE), "Не удалось настроить исключение приложения", LogLevel.WARNING),
+        Triple(Regex("segment never arrived within the gap timeout", RegexOption.IGNORE_CASE), "Часть данных не пришла из очереди — соединение перезапущено", LogLevel.WARNING),
+        Triple(Regex("no frame arrived within the idle timeout", RegexOption.IGNORE_CASE), "Соединение YMQ закрыто по таймауту простоя", LogLevel.INFO),
+        Triple(Regex("needs the ymq.admin role", RegexOption.IGNORE_CASE), "Сервисному аккаунту нужна роль ymq.admin (или укажите URL очередей и provision: \"off\")", LogLevel.ERROR),
+        Triple(Regex("does not exist and provision is off", RegexOption.IGNORE_CASE), "Очередь не существует, а provision выключен — создайте её в консоли или включите ensure", LogLevel.ERROR),
+        Triple(Regex("exists with different attributes", RegexOption.IGNORE_CASE), "Очередь существует с другими атрибутами — приведите конфиг к очереди", LogLevel.ERROR),
+        Triple(Regex("up and down .* the same queue", RegexOption.IGNORE_CASE), "Очереди UP и DOWN совпадают — нужны две разные", LogLevel.ERROR),
+        Triple(Regex("no SYN-ACK from server", RegexOption.IGNORE_CASE), "Сервер не ответил через очередь YMQ — проверьте, что сервер запущен и очереди совпадают", LogLevel.ERROR),
+        Triple(Regex("failed to send SYN", RegexOption.IGNORE_CASE), "Не удалось отправить SYN в очередь", LogLevel.ERROR),
+        Triple(Regex("failed to build the queue client", RegexOption.IGNORE_CASE), "Не удалось подключиться к сервису очередей — проверьте ключи, регион и endpoint", LogLevel.ERROR),
+        Triple(Regex("failed to (get|create|raise|read|set)", RegexOption.IGNORE_CASE), "Не удалось настроить очереди", LogLevel.ERROR),
+        Triple(Regex("is torn down|connection reset|the peer reset", RegexOption.IGNORE_CASE), "Соединение YMQ закрыто", LogLevel.WARNING),
+        Triple(Regex("created queue", RegexOption.IGNORE_CASE), "Очередь YMQ создана", LogLevel.SUCCESS),
+        Triple(Regex("MessageRetentionPeriod raised", RegexOption.IGNORE_CASE), "Время жизни сообщений очереди увеличено", LogLevel.INFO),
+        Triple(Regex("provision is warn", RegexOption.IGNORE_CASE), "Время жизни сообщений очереди меньше retentionSecs — провижининг в режиме warn её не поднял", LogLevel.WARNING),
     )
 
     fun parseUserFriendly(lines: List<String>, errorsOnly: Boolean): List<LogEntry> {
@@ -152,6 +169,7 @@ object LogFormatter {
     }
 
     private fun isXrayInternalLog(body: String): Boolean {
+        if (isYmq(body)) return false
         if (body.contains("[Error]", ignoreCase = true) ||
             body.contains("[Warning]", ignoreCase = true)
         ) {
@@ -160,11 +178,14 @@ object LogFormatter {
         return skipPatterns.any { it.containsMatchIn(body) }
     }
 
+    private fun isYmq(s: String) = s.contains("ymq", ignoreCase = true)
+
     private fun shouldSkip(line: String): Boolean {
-        return skipPatterns.any { it.containsMatchIn(line) }
+        return !isYmq(line) && skipPatterns.any { it.containsMatchIn(line) }
     }
 
     private fun looksTechnical(body: String): Boolean {
+        if (isYmq(body)) return false
         val lower = body.lowercase()
         return lower.contains("libv2ray") ||
             lower.contains("initcoreenv") ||

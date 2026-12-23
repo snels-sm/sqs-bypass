@@ -1,0 +1,90 @@
+# Builds the signed release APK and publishes it as a GitHub Release.
+# Trigger: a pushed tag v<versionName> (app/build.gradle); a tag that does not match
+# versionName fails the run before anything is built. The signing key and passwords
+# come from the repository secrets RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD,
+# RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Signed release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the tag against versionName
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle)
+          if [ "$TAG" != "v$version" ]; then
+            echo "tag $TAG does not match versionName $version in app/build.gradle" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools platforms;android-35 build-tools;34.0.0'
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          chmod 600 "$keystore"
+          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          mkdir -p dist
+          out="dist/sqs-bypass-${version}-arm64-v8a.apk"
+          "$apksigner" sign --ks "$keystore" --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" --ks-key-alias "$KEY_ALIAS" \
+            --out "$out" app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
+          "$apksigner" verify --print-certs "$out"
+          rm -f "$keystore"
+          (cd dist && sha256sum ./*.apk > SHA256SUMS)
+
+      - name: Release notes
+        run: |
+          prev=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          {
+            echo "Изменения с ${prev:-первого коммита}:"
+            echo
+            if [ -n "$prev" ]; then git log --oneline --no-decorate "$prev..HEAD"; else git log --oneline --no-decorate HEAD; fi
+          } > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --title "S3 Bypass ${version}" --notes-file notes.md dist/*.apk dist/SHA256SUMS

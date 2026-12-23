@@ -1,0 +1,15 @@
+{
+  "lite_ref": "2588aa7d8eb8879a05ba98f263d13faf4facdaf1",
+  "xray_ref": "e60b63aa72a37ae37913d856af565d8a974c1ca7",
+  "xray_module": "github.com/xtls/xray-core",
+  "xray_replace_version": "v0.0.0-20261222203957-e60b63aa72a3",
+  "go": "go version go1.27.5 linux/amd64",
+  "x_mobile": "v0.0.0-20261117202452-47699113848a",
+  "ndk": "29.0.14206865",
+  "androidapi": 21,
+  "target": "android/arm64",
+  "built_at": "2026-12-23T00:29:08Z",
+  "aar_sha256": "277338b2a50e3dd12db64fa061e2e5888d62f3c7114db9f7bc07b93d03f496b8",
+  "xray_version": "github.com/snels-sm/xray-sqs@v0.0.0-20261222203957-e60b63aa72a3",
+  "xray_runtime_version_probe": ""
+}
