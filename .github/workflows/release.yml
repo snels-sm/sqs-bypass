@@ -87,4 +87,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --title "S3 Bypass ${version}" --notes-file notes.md dist/*
+          gh release create "$TAG" --title "S3 Bypass ${version}" --notes-file notes.md dist/*.apk dist/SHA256SUMS
