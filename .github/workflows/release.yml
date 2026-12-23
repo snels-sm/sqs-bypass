@@ -79,7 +79,7 @@ jobs:
           {
             echo "Изменения с ${prev:-первого коммита}:"
             echo
-            if [ -n "$prev" ]; then git log --oneline --no-decorate "$prev..HEAD"; else git log --oneline --no-decorator HEAD; fi
+            if [ -n "$prev" ]; then git log --oneline --no-decorate "$prev..HEAD"; else git log --oneline --no-decorate HEAD; fi
           } > notes.md
 
       - name: Publish
