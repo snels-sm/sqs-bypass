@@ -17,12 +17,19 @@ object ConfigHelper {
         proxyMode: Boolean,
         proxyPort: Int = XrayService.DEFAULT_PROXY_PORT
     ): Pair<String, SocksEndpoint?> {
-        if (!proxyMode) {
-            return configContent to null
-        }
-
         val json = JSONObject(configContent)
         val inbounds = json.optJSONArray("inbounds") ?: JSONArray()
+        val protocols = (0 until inbounds.length()).map { inbounds.getJSONObject(it).optString("protocol", "").lowercase() }
+
+        if (!proxyMode) {
+            // The core reads the system TUN through an inbound with protocol "tun" (the AAR passes the
+            // fd via xray.tun.fd); without one every packet from the VPN interface is blackholed.
+            if ("tun" in protocols) return configContent to null
+            inbounds.put(systemTunInbound())
+            json.put("inbounds", inbounds)
+            return json.toString() to null
+        }
+
         val filtered = JSONArray()
         var endpoint: SocksEndpoint? = null
         var hasSocks = false
@@ -60,6 +67,27 @@ object ConfigHelper {
         json.put("inbounds", filtered)
         return json.toString() to endpoint
     }
+
+    private fun systemTunInbound(): JSONObject =
+        JSONObject().apply {
+            put("tag", "tun")
+            put("protocol", "tun")
+            put(
+                "settings",
+                JSONObject().apply {
+                    put("mtu", 1500)
+                    put("name", "xray0")
+                    put("userLevel", 8)
+                }
+            )
+            put(
+                "sniffing",
+                JSONObject().apply {
+                    put("enabled", true)
+                    put("destOverride", JSONArray(listOf("http", "tls", "quic")))
+                }
+            )
+        }
 }
 
 object ProfileTransport {
