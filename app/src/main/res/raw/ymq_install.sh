@@ -14,73 +14,42 @@ ENDPOINT='@@ENDPOINT@@'
 ACCESS_KEY='@@ACCESS_KEY@@'
 SECRET_KEY='@@SECRET_KEY@@'
 
-XRAY_SQS_REPO='https://github.com/snels-sm/xray-sqs.git'
-XRAY_SQS_COMMIT='e60b63aa72a37ae37913d856af565d8a974c1ca7'
-GO_VERSION='1.27.5'
+XRAY_SQS_RELEASE='v26.11.9-ymq.1'
+XRAY_SQS_RELEASES='https://github.com/snels-sm/xray-sqs/releases/download'
 XRAY_BIN=/usr/local/bin/xray-ymq
 XRAY_CONF_DIR=/usr/local/etc/xray-ymq
 XRAY_UNIT=/etc/systemd/system/xray-ymq.service
 
-echo "=== [1/6] Проверка и настройка SWAP-файла (2GB) ==="
-# swapon is forbidden inside a container (the QA target), so swap is bare-metal only.
-CONTAINER_VIRT="$(systemd-detect-virt --container 2>/dev/null || true)"
-if [ "$CONTAINER_VIRT" = "none" ]; then
-    if [ ! -f /swapfile ]; then
-        echo "SWAP не найден. Создаем /swapfile для предотвращения сбоев компиляции..."
-        fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
-        chmod 600 /swapfile
-        mkswap /swapfile
-        swapon /swapfile
-        echo '/swapfile none swap sw 0 0' >> /etc/fstab
-        echo "SWAP успешно подключен."
-    else
-        echo "SWAP-файл уже существует."
-    fi
-else
-    echo "SWAP пропущен (контейнер: ${CONTAINER_VIRT:-не определён})"
-fi
-
-echo "=== [2/6] Обновление менеджера пакетов и установка зависимостей ==="
+echo "=== [1/5] Установка зависимостей ==="
 apt-get update -y
-apt-get install -y git wget curl build-essential ca-certificates
+apt-get install -y wget ca-certificates unzip
 
-echo "=== [3/6] Проверка Go (нужна версия >= 1.27) ==="
-NEED_GO=true
-if command -v go > /dev/null 2>&1; then
-    echo "Найден установленный Go: $(go version)"
-    # awk exits 0 when the toolchain is >= 1.27 (major > 1, or major 1 and minor >= 27).
-    if go version | awk '{ v = $3; sub(/^go/, "", v); split(v, p, /[^0-9]/); exit !(p[1] > 1 || (p[1] == 1 && p[2] >= 27)) }'; then
-        echo "Версия Go достаточно новая (>= 1.27)."
-        NEED_GO=false
-    else
-        echo "Версия Go устарела (нужна >= 1.27)."
-    fi
+echo "=== [2/5] Загрузка Xray с транспортом ymq (xray-sqs ${XRAY_SQS_RELEASE}) ==="
+case "$(uname -m)" in
+    x86_64) XRAY_ASSET='linux-64' ;;
+    aarch64|arm64) XRAY_ASSET='linux-arm64-v8a' ;;
+    *)
+        echo "Ошибка: неподдерживаемая архитектура процессора: $(uname -m)"
+        exit 1
+        ;;
+esac
+DOWNLOAD_DIR=/tmp/xray-ymq-download
+rm -rf "$DOWNLOAD_DIR"
+mkdir -p "$DOWNLOAD_DIR"
+wget -q "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip"
+wget -q "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip.dgst" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip.dgst"
+EXPECTED_SHA256="$(sed -n 's/^SHA2-256= //p' "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip.dgst")"
+ACTUAL_SHA256="$(sha256sum "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip" | cut -d' ' -f1)"
+if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
+    echo "Ошибка: контрольная сумма Xray-$XRAY_ASSET.zip не совпадает с .dgst релиза."
+    exit 1
 fi
+unzip -o -q "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip" xray -d "$DOWNLOAD_DIR"
+install -m 755 "$DOWNLOAD_DIR/xray" "$XRAY_BIN"
+rm -rf "$DOWNLOAD_DIR"
+echo "Ядро Xray установлено: $("$XRAY_BIN" version | head -n 1)"
 
-if [ "$NEED_GO" = "true" ]; then
-    echo "Скачиваем и устанавливаем Go ${GO_VERSION}..."
-    wget -q "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -O /tmp/go.tar.gz
-    rm -rf /usr/local/go
-    tar -C /usr/local -xzf /tmp/go.tar.gz
-    rm -f /tmp/go.tar.gz
-fi
-
-export PATH=/usr/local/go/bin:$PATH
-echo "Используется Go: $(go version)"
-
-echo "=== [4/6] Сборка Xray с транспортом ymq (xray-sqs) ==="
-rm -rf /tmp/xray-build
-echo "Клонирование репозитория snels-sm/xray-sqs..."
-git clone "$XRAY_SQS_REPO" /tmp/xray-build
-cd /tmp/xray-build
-git checkout "$XRAY_SQS_COMMIT"
-cd main
-echo "Запуск компиляции (это может занять несколько минут)..."
-go build -o "$XRAY_BIN" -trimpath -ldflags "-s -w"
-chmod +x "$XRAY_BIN"
-echo "Ядро Xray успешно скомпилировано: $("$XRAY_BIN" version | head -n 1)"
-
-echo "Генерация пары VLESS encryption/decryption..."
+echo "=== [3/5] Генерация пары VLESS encryption/decryption ==="
 # vlessenc prints two pairs (X25519, then ML-KEM-768), decryption before
 # encryption in each. ENC and DEC must come from one run and one (the first)
 # pair; two runs would hand the client a key the server cannot decrypt.
@@ -95,7 +64,7 @@ else
     exit 1
 fi
 
-echo "=== [5/6] Создание конфигурации сервера ==="
+echo "=== [4/5] Создание конфигурации сервера ==="
 mkdir -p "$XRAY_CONF_DIR"
 ENDPOINT_JSON=""
 if [ -n "$ENDPOINT" ]; then
@@ -152,7 +121,7 @@ useradd -r -s /usr/sbin/nologin xray || true
 chown root:xray "$XRAY_CONF_DIR/config.json"
 chmod 640 "$XRAY_CONF_DIR/config.json"
 
-echo "=== [6/6] Создание и запуск системной службы Systemd ==="
+echo "=== [5/5] Создание и запуск системной службы Systemd ==="
 cat << 'YMQ_UNIT_EOF' > "$XRAY_UNIT"
 [Unit]
 Description=Xray YMQ Service (VLESS over Yandex Message Queue)
