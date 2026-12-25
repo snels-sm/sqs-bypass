@@ -1,0 +1,116 @@
+package io.github.snelssm.sqsbypass
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class YmqDeployTest {
+
+    private fun hybridProfile(endpoint: String): JSONObject =
+        JSONObject(
+            YmqDeploy.hybridClientProfile(
+                clientHost = System.getenv("YMQ_TEST_HOST") ?: "cdn.example.com",
+                uuid = System.getenv("YMQ_TEST_UUID") ?: "0f6bd441-6d6d-4d0a-a5ba-3d6f2f8f6b21",
+                encryption = System.getenv("YMQ_TEST_ENC")
+                    ?: "vless-ymq-ns-15-key-9b74c9893c1e0544031855df2ec55ba764b26bd6ec1a493ba9f41f37dc84d339",
+                queueUrl = "https://yds.serverless.yandexcloud.net/queue/up",
+                hmacKey = System.getenv("YMQ_TEST_HMAC") ?: YmqDeploy.newHmacKey(),
+                region = "ru-central1",
+                endpoint = endpoint,
+                accessKey = "a",
+                secretKey = "b"
+            )
+        )
+
+    @Test
+    fun hybridProfileHasTheShapeTheCoreRequires() {
+        val withEndpoint = hybridProfile("https://yds.serverless.yandexcloud.net/queue/up")
+        val proxy = withEndpoint.getJSONArray("outbounds").getJSONObject(0)
+        val ymq = proxy.getJSONObject("streamSettings").getJSONObject("ymqSettings")
+
+        assertFalse(proxy.getJSONObject("streamSettings").getJSONObject("ymqSettings").has("down"))
+        assertEquals("off", ymq.getString("provision"))
+        assertEquals(YmqDeploy.HYBRID_STREAM_PATH, ymq.getString("path"))
+        assertEquals("https://yds.serverless.yandexcloud.net/queue/up", ymq.getString("up"))
+        assertTrue(ymq.getString("hmacKey").isNotEmpty())
+        assertEquals("cdn.example.com", proxy.getJSONObject("settings").getString("address"))
+        assertEquals("ymq", proxy.getJSONObject("streamSettings").getString("network"))
+        val tls = proxy.getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertEquals("tls", proxy.getJSONObject("streamSettings").getString("security"))
+        assertEquals("cdn.example.com", tls.getString("serverName"))
+        assertEquals("chrome", tls.getString("fingerprint"))
+        assertEquals(
+            "yds.serverless.yandexcloud.net",
+            withEndpoint.getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+                .getJSONArray("domain").getString(0)
+        )
+        assertEquals("direct", withEndpoint.getJSONObject("routing").getJSONArray("rules")
+            .getJSONObject(0).getString("outboundTag"))
+
+        val noEndpoint = hybridProfile("")
+        assertFalse(
+            noEndpoint.getJSONArray("outbounds").getJSONObject(0)
+                .getJSONObject("streamSettings").getJSONObject("ymqSettings").has("endpoint")
+        )
+        val given = hybridProfile("https://endpoint.example.com/q")
+        assertEquals(
+            "https://endpoint.example.com/q",
+            given.getJSONArray("outbounds").getJSONObject(0)
+                .getJSONObject("streamSettings").getJSONObject("ymqSettings").getString("endpoint")
+        )
+
+        System.getenv("YMQ_PROFILE_DUMP")?.let { path ->
+            java.io.File(path).writeText(withEndpoint.toString(2))
+        }
+    }
+
+    @Test
+    fun newHmacKeyIs64HexAndUnique() {
+        val a = YmqDeploy.newHmacKey()
+        val b = YmqDeploy.newHmacKey()
+        assertTrue(a.matches(Regex("^[0-9a-f]{64}$")))
+        assertTrue(b.matches(Regex("^[0-9a-f]{64}$")))
+        assertNotEquals(a, b)
+    }
+
+    @Test
+    fun parseMarkerReadsTheValueAndIgnoresGarbage() {
+        val lines = listOf(
+            "Installing xray...",
+            "=== VLESS_ENCRYPTION === vless-ymq-ns-15-key-abc",
+            "=== MARKER === noise",
+            "done"
+        )
+        assertEquals("vless-ymq-ns-15-key-abc", YmqDeploy.parseMarker(lines, "VLESS_ENCRYPTION"))
+
+        val empty = listOf("=== VLESS_ENCRYPTION ===", "=== VLESS_ENCRYPTION === x")
+        assertNull(YmqDeploy.parseMarker(empty, "VLESS_ENCRYPTION"))
+        assertNull(YmqDeploy.parseMarker(lines, "NO_SUCH_MARKER"))
+        assertNull(YmqDeploy.parseMarker(listOf("noise === VLESS_ENCRYPTION === value"), "VLESS_ENCRYPTION"))
+    }
+
+    @Test
+    fun fillInstallTemplateReplacesEveryPlaceholder() {
+        val template = """
+            uuid=@@VLESS_UUID@@ mode=@@YMQ_MODE@@
+            up=@@QUEUE_UP@@ down=@@QUEUE_DOWN@@ hmac=@@HMAC_KEY@@
+            region=@@REGION@@ endpoint=@@ENDPOINT@@
+            access=@@ACCESS_KEY@@ secret=@@SECRET_KEY@@
+        """.trimIndent()
+        val values = mapOf(
+            "VLESS_UUID" to "u1", "YMQ_MODE" to "hybrid", "QUEUE_UP" to "up",
+            "QUEUE_DOWN" to "down", "HMAC_KEY" to "h", "REGION" to "r",
+            "ENDPOINT" to "e", "ACCESS_KEY" to "ak", "SECRET_KEY" to "sk"
+        )
+        val filled = YmqDeploy.fillInstallTemplate(template, values)
+        assertFalse(filled.contains("@@"))
+        values.forEach { (key, value) -> assertTrue(filled.contains(value)) }
+
+        val partial = YmqDeploy.fillInstallTemplate(template, values - "HMAC_KEY")
+        assertTrue(partial.contains("@@HMAC_KEY@@"))
+    }
+}

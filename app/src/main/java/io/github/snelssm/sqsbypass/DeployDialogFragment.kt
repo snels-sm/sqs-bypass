@@ -401,13 +401,13 @@ class DeployDialogFragment : DialogFragment() {
                     val installScript = if (isYmq) {
                         YmqDeploy.installScript(
                             requireContext(),
-                            ymqUuid!!,
-                            ymqUp,
-                            ymqDown,
-                            ymqRegion,
-                            ymqEndpoint,
-                            ymqAccess,
-                            ymqSecret
+                            mapOf(
+                                "VLESS_UUID" to ymqUuid!!, "YMQ_MODE" to "pair",
+                                "QUEUE_UP" to ymqUp, "QUEUE_DOWN" to ymqDown,
+                                "HMAC_KEY" to "", "REGION" to ymqRegion,
+                                "ENDPOINT" to ymqEndpoint, "ACCESS_KEY" to ymqAccess,
+                                "SECRET_KEY" to ymqSecret
+                            )
                         )
                     } else {
                         buildInstallScript(

@@ -4,37 +4,37 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.security.SecureRandom
 
 object YmqDeploy {
 
     const val DEFAULT_ENDPOINT = "https://message-queue.api.cloud.yandex.net"
+    const val HYBRID_STREAM_PATH = "/rest/stream/"
 
-    private const val MARKER_VLESS_ENCRYPTION = "=== VLESS_ENCRYPTION ==="
+    fun newHmacKey(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
 
-    fun installScript(
-        context: Context,
-        uuid: String,
-        up: String,
-        down: String,
-        region: String,
-        endpoint: String,
-        accessKey: String,
-        secretKey: String
-    ): String =
-        context.resources.openRawResource(R.raw.ymq_install).bufferedReader().use { it.readText() }
-            .replace("@@VLESS_UUID@@", uuid)
-            .replace("@@QUEUE_UP@@", up)
-            .replace("@@QUEUE_DOWN@@", down)
-            .replace("@@REGION@@", region)
-            .replace("@@ENDPOINT@@", endpoint)
-            .replace("@@ACCESS_KEY@@", accessKey)
-            .replace("@@SECRET_KEY@@", secretKey)
+    fun fillInstallTemplate(template: String, values: Map<String, String>): String =
+        values.entries.fold(template) { acc, (key, value) ->
+            acc.replace("@@$key@@", value)
+        }
 
-    fun parseVlessEncryption(consoleLines: List<String>): String? =
-        consoleLines.firstOrNull { it.contains(MARKER_VLESS_ENCRYPTION) }
-            ?.substringAfter(MARKER_VLESS_ENCRYPTION)
+    fun installScript(context: Context, values: Map<String, String>): String =
+        fillInstallTemplate(
+            context.resources.openRawResource(R.raw.ymq_install).bufferedReader().use { it.readText() },
+            values
+        )
+
+    fun parseMarker(lines: List<String>, marker: String): String? {
+        val tag = "=== $marker ==="
+        return lines.firstOrNull { it.trimStart().startsWith(tag) }
+            ?.substringAfter(tag)
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
+    }
 
     fun clientProfile(
         vpsIp: String,
@@ -74,6 +74,108 @@ object YmqDeploy {
                 "streamSettings",
                 JSONObject()
                     .put("network", "ymq")
+                    .put("ymqSettings", ymqSettings)
+            )
+
+        val direct = JSONObject()
+            .put("tag", "direct")
+            .put("protocol", "freedom")
+            .put("settings", JSONObject())
+
+        val endpointRule = JSONObject()
+            .put("type", "field")
+            .put("domain", JSONArray(listOf(hostOf(endpoint))))
+            .put("outboundTag", "direct")
+
+        val socksIn = JSONObject()
+            .put("tag", "socks-in")
+            .put("listen", "127.0.0.1")
+            .put("port", XrayService.DEFAULT_PROXY_PORT)
+            .put("protocol", "socks")
+            .put(
+                "settings",
+                JSONObject()
+                    .put("auth", "noauth")
+                    .put("udp", true)
+            )
+
+        val tunIn = JSONObject()
+            .put("tag", "tun")
+            .put("protocol", "tun")
+            .put(
+                "settings",
+                JSONObject()
+                    .put("mtu", 1500)
+                    .put("name", "xray0")
+                    .put("userLevel", 8)
+            )
+            .put(
+                "sniffing",
+                JSONObject()
+                    .put("enabled", true)
+                    .put("destOverride", JSONArray(listOf("http", "tls", "quic")))
+            )
+
+        return JSONObject()
+            .put("log", JSONObject().put("loglevel", "info"))
+            .put("dns", JSONObject().put("servers", JSONArray(listOf("8.8.8.8", "1.1.1.1"))))
+            .put("inbounds", JSONArray(listOf(socksIn, tunIn)))
+            .put("outbounds", JSONArray(listOf(proxy, direct)))
+            .put(
+                "routing",
+                JSONObject()
+                    .put("domainStrategy", "IPIfNonMatch")
+                    .put("rules", JSONArray(listOf(endpointRule)))
+            )
+            .toString(2)
+    }
+
+    fun hybridClientProfile(
+        clientHost: String,
+        uuid: String,
+        encryption: String,
+        queueUrl: String,
+        hmacKey: String,
+        region: String,
+        endpoint: String,
+        accessKey: String,
+        secretKey: String
+    ): String {
+        val ymqSettings = JSONObject()
+            .put("up", queueUrl)
+            .put("hmacKey", hmacKey)
+            .put("path", HYBRID_STREAM_PATH)
+            .put("provision", "off")
+            .put("region", region)
+            .put("accessKey", accessKey)
+            .put("secretKey", secretKey)
+        if (endpoint.isNotBlank()) {
+            ymqSettings.put("endpoint", endpoint)
+        }
+
+        val proxy = JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "vless")
+            .put(
+                "settings",
+                JSONObject()
+                    .put("address", clientHost)
+                    .put("port", 443)
+                    .put("id", uuid)
+                    .put("encryption", encryption)
+                    .put("flow", "")
+            )
+            .put(
+                "streamSettings",
+                JSONObject()
+                    .put("network", "ymq")
+                    .put("security", "tls")
+                    .put(
+                        "tlsSettings",
+                        JSONObject()
+                            .put("serverName", clientHost)
+                            .put("fingerprint", "chrome")
+                    )
                     .put("ymqSettings", ymqSettings)
             )
 
