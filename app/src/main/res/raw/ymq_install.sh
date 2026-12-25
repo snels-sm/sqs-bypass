@@ -261,10 +261,12 @@ if [ "$YMQ_MODE" = hybrid ]; then
 fi
 echo "=== VLESS_ENCRYPTION ===$VLESS_ENC"
 echo "=== VLESS_UUID ===$VLESS_UUID"
-echo "=== PROXY_HINT ==="
-echo 'Caddy (site block for your domain):'
-echo 'handle /rest/stream/* { reverse_proxy 127.0.0.1:18443 { flush_interval -1 } }'
-echo 'nginx (inside the server block):'
-echo 'location /rest/stream/ { proxy_pass http://127.0.0.1:18443; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 3600s; }'
-echo 'The proxy must pass the path untouched, never buffer, keep idle >= 60 s and wait >= 15 s for the first byte.'
+if [ "$YMQ_MODE" = hybrid ]; then
+    echo "=== PROXY_HINT ==="
+    echo 'Caddy (site block for your domain):'
+    echo 'handle /rest/stream/* { reverse_proxy 127.0.0.1:18443 { flush_interval -1 } }'
+    echo 'nginx (inside the server block):'
+    echo 'location /rest/stream/ { proxy_pass http://127.0.0.1:18443; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 3600s; }'
+    echo 'The proxy must pass the path untouched, never buffer, keep idle >= 60 s and wait >= 15 s for the first byte.'
+fi
 echo "=== DEPLOYMENT_SUCCESS ==="
