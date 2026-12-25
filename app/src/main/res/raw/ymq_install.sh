@@ -41,8 +41,8 @@ esac
 DOWNLOAD_DIR=/tmp/xray-ymq-download
 rm -rf "$DOWNLOAD_DIR"
 mkdir -p "$DOWNLOAD_DIR"
-wget -q "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip"
-wget -q "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip.dgst" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip.dgst"
+wget -q --timeout=60 --tries=3 "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip"
+wget -q --timeout=60 --tries=3 "$XRAY_SQS_RELEASES/$XRAY_SQS_RELEASE/Xray-$XRAY_ASSET.zip.dgst" -O "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip.dgst"
 EXPECTED_SHA256="$(sed -n 's/^SHA2-256= //p' "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip.dgst")"
 ACTUAL_SHA256="$(sha256sum "$DOWNLOAD_DIR/Xray-$XRAY_ASSET.zip" | cut -d' ' -f1)"
 if [ -z "$EXPECTED_SHA256" ] || [ "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]; then
