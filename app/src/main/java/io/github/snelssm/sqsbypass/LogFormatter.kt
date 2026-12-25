@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 enum class LogLevel {
     INFO, SUCCESS, WARNING, ERROR

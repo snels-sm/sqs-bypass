@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import android.app.*
 import android.content.Intent
@@ -26,9 +26,9 @@ class XrayService : VpnService() {
     companion object {
         const val TAG = "XrayService"
         const val NOTIFICATION_ID = 1
-        const val CHANNEL_ID = "darkbit_channel"
-        const val ACTION_START = "com.darkbit.bypass.START"
-        const val ACTION_STOP = "com.darkbit.bypass.STOP"
+        const val CHANNEL_ID = "sqsbypass_channel"
+        const val ACTION_START = "io.github.snelssm.sqsbypass.START"
+        const val ACTION_STOP = "io.github.snelssm.sqsbypass.STOP"
         const val EXTRA_CONNECTION_MODE = "connection_mode"
         const val MODE_VPN = "vpn"
         const val MODE_PROXY = "proxy"

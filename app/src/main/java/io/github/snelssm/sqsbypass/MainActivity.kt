@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -17,7 +17,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.darkbit.bypass.databinding.ActivityMainBinding
+import io.github.snelssm.sqsbypass.databinding.ActivityMainBinding
 import androidx.appcompat.app.AlertDialog
 import android.widget.TextView
 import android.widget.LinearLayout

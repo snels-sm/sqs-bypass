@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace 'com.darkbit.bypass'
+    namespace 'io.github.snelssm.sqsbypass'
     compileSdk 35
 
     defaultConfig {
-        applicationId "com.darkbit.bypass"
+        applicationId "io.github.snelssm.sqsbypass"
         minSdk 21
         targetSdk 35
         versionCode 17
