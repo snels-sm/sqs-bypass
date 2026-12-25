@@ -1,11 +1,11 @@
-# Privacy Policy for Darkbit Bypass
+# Privacy Policy for SQS Bypass
 
 **Effective Date: June 13, 2026**
 
-This Privacy Policy applies to the **Darkbit Bypass** application (herein referred to as "App"). By using the App, you agree to the terms of this Privacy Policy.
+This Privacy Policy applies to the **SQS Bypass** application (herein referred to as "App"). By using the App, you agree to the terms of this Privacy Policy.
 
 ## 1. Data Collection and Usage (No-Logs Policy)
-Darkbit Bypass is designed to protect your privacy and security. We strictly adhere to a **No-Logs Policy**. 
+SQS Bypass is designed to protect your privacy and security. We strictly adhere to a **No-Logs Policy**. 
 * **We do NOT collect, log, store, or share** your browsing history, traffic data, DNS queries, or IP addresses.
 * **We do NOT require** any personal information (such as name, email, or phone number) to use the core features of the App.
 

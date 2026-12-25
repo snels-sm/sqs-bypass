@@ -933,7 +933,7 @@
                     android:id="@+id/tvAboutAppName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="S3 BYPASS"
+                    android:text="SQS BYPASS"
                     android:textColor="@color/text_primary"
                     android:textSize="24sp"
                     android:textStyle="bold"

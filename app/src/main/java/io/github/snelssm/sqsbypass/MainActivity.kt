@@ -861,7 +861,7 @@ class MainActivity : AppCompatActivity() {
         val message = """
             Для работы приложения необходимо предоставить согласие на использование службы VPN.
             
-            S3 Bypass использует службу Android VpnService для безопасного туннелирования сетевого трафика. Это шифрует ваши данные и защищает вашу конфиденциальность в сети.
+            SQS Bypass использует службу Android VpnService для безопасного туннелирования сетевого трафика. Это шифрует ваши данные и защищает вашу конфиденциальность в сети.
             
             Важная информация:
             • Приложение не собирает, не анализирует и не передает третьим лицам ваш трафик или личные данные.
@@ -1259,10 +1259,10 @@ class MainActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
-                val url = java.net.URL("https://api.github.com/repos/SpaceNeuroX/s3-bypass/releases/latest")
+                val url = java.net.URL("https://api.github.com/repos/snels-sm/sqs-bypass/releases/latest")
                 val connection = url.openConnection() as java.net.HttpURLConnection
                 connection.requestMethod = "GET"
-                connection.setRequestProperty("User-Agent", "S3-Bypass-Android-App")
+                connection.setRequestProperty("User-Agent", "SQS-Bypass-Android-App")
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
 

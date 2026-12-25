@@ -137,7 +137,7 @@ class XrayService : VpnService() {
                         .addDnsServer("2001:4860:4860::8888")
                         .addRoute("0.0.0.0", 0)
                         .addRoute("::", 0)
-                        .setSession("Darkbit Bypass")
+                        .setSession("SQS Bypass")
                         .setMtu(1500)
 
                     val prefs = getSharedPreferences("vpn_prefs", MODE_PRIVATE)
@@ -407,7 +407,7 @@ class XrayService : VpnService() {
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Darkbit Bypass VPN статус"
+                description = "SQS Bypass VPN статус"
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)
