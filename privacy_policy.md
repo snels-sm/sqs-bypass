@@ -2,7 +2,7 @@
 
 **Effective Date: June 13, 2026**
 
-This Privacy Policy applies to the **SQS Bypass** application (herein referred to as "App"). By using the App, you agree to the terms of this Privacy Policy.
+This Privacy Policy applies to the **SQS Bypass** application (Android package `io.github.snelssm.sqsbypass`, herein referred to as "App"). By using the App, you agree to the terms of this Privacy Policy.
 
 ## 1. Data Collection and Usage (No-Logs Policy)
 SQS Bypass is designed to protect your privacy and security. We strictly adhere to a **No-Logs Policy**. 
