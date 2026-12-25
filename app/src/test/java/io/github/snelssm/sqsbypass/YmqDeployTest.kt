@@ -35,7 +35,7 @@ class YmqDeployTest {
 
         assertFalse(proxy.getJSONObject("streamSettings").getJSONObject("ymqSettings").has("down"))
         assertEquals("off", ymq.getString("provision"))
-        assertEquals(YmqDeploy.HYBRID_STREAM_PATH, ymq.getString("path"))
+        assertEquals("/rest/stream/", ymq.getString("path"))
         assertEquals("https://yds.serverless.yandexcloud.net/queue/up", ymq.getString("up"))
         assertTrue(ymq.getString("hmacKey").isNotEmpty())
         assertEquals("cdn.example.com", proxy.getJSONObject("settings").getString("address"))
@@ -125,22 +125,39 @@ class YmqDeployTest {
 
     @Test
     fun fillInstallTemplateReplacesEveryPlaceholder() {
-        val template = """
-            uuid=@@VLESS_UUID@@ mode=@@YMQ_MODE@@
-            up=@@QUEUE_UP@@ down=@@QUEUE_DOWN@@ hmac=@@HMAC_KEY@@
-            region=@@REGION@@ endpoint=@@ENDPOINT@@
-            access=@@ACCESS_KEY@@ secret=@@SECRET_KEY@@
-        """.trimIndent()
+        val template = listOf(
+            "a=@@VLESS_UUID@@",
+            "b=@@YMQ_MODE@@",
+            "c=@@QUEUE_UP@@",
+            "d=@@QUEUE_DOWN@@",
+            "e=@@HMAC_KEY@@",
+            "f=@@REGION@@",
+            "g=@@ENDPOINT@@",
+            "h=@@ACCESS_KEY@@",
+            "i=@@SECRET_KEY@@"
+        ).joinToString("\n")
         val values = mapOf(
-            "VLESS_UUID" to "u1", "YMQ_MODE" to "hybrid", "QUEUE_UP" to "up",
-            "QUEUE_DOWN" to "down", "HMAC_KEY" to "h", "REGION" to "r",
-            "ENDPOINT" to "e", "ACCESS_KEY" to "ak", "SECRET_KEY" to "sk"
+            "VLESS_UUID" to "VALUE-VLESS_UUID", "YMQ_MODE" to "VALUE-YMQ_MODE",
+            "QUEUE_UP" to "VALUE-QUEUE_UP", "QUEUE_DOWN" to "VALUE-QUEUE_DOWN",
+            "HMAC_KEY" to "VALUE-HMAC_KEY", "REGION" to "VALUE-REGION",
+            "ENDPOINT" to "VALUE-ENDPOINT", "ACCESS_KEY" to "VALUE-ACCESS_KEY",
+            "SECRET_KEY" to "VALUE-SECRET_KEY"
         )
-        val filled = YmqDeploy.fillInstallTemplate(template, values)
-        assertFalse(filled.contains("@@"))
-        values.forEach { (key, value) -> assertTrue(filled.contains(value)) }
+        val expected = listOf(
+            "a=VALUE-VLESS_UUID",
+            "b=VALUE-YMQ_MODE",
+            "c=VALUE-QUEUE_UP",
+            "d=VALUE-QUEUE_DOWN",
+            "e=VALUE-HMAC_KEY",
+            "f=VALUE-REGION",
+            "g=VALUE-ENDPOINT",
+            "h=VALUE-ACCESS_KEY",
+            "i=VALUE-SECRET_KEY"
+        ).joinToString("\n")
+        assertEquals(expected, YmqDeploy.fillInstallTemplate(template, values))
+        assertFalse(YmqDeploy.fillInstallTemplate(template, values).contains("@@"))
 
-        val partial = YmqDeploy.fillInstallTemplate(template, values - "HMAC_KEY")
-        assertTrue(partial.contains("@@HMAC_KEY@@"))
+        val partialExpected = expected.replace("e=VALUE-HMAC_KEY", "e=@@HMAC_KEY@@")
+        assertEquals(partialExpected, YmqDeploy.fillInstallTemplate(template, values - "HMAC_KEY"))
     }
 }
