@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
             val file = File(File(filesDir, "configs"), activeName)
             if (file.exists()) {
                 configFile = file
-                binding.tvConfigName.text = activeName
+                binding.tvConfigName.text = ProfileNames.display(activeName)
             } else {
                 binding.tvConfigName.text = "Выбрать конфиг"
                 configFile = null
@@ -158,7 +158,7 @@ class MainActivity : AppCompatActivity() {
                             ?.takeIf { it.exists() }
                             ?.let {
                                 configFile = it
-                                binding.tvConfigName.text = it.name
+                                binding.tvConfigName.text = ProfileNames.display(it.name)
                             }
                         populateProfiles()
                     }
@@ -753,7 +753,7 @@ class MainActivity : AppCompatActivity() {
             // Set as active
             setActiveConfig(destFile.name)
             appendProfileOrder(destFile.name)
-            Toast.makeText(this, "Конфиг '${destFile.name}' добавлен", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Конфиг '${ProfileNames.display(destFile.name)}' добавлен", Toast.LENGTH_SHORT).show()
             populateProfiles()
 
         } catch (e: Exception) {
@@ -943,7 +943,7 @@ class MainActivity : AppCompatActivity() {
             val label = ProfileTransport.label(file.readText())
             itemView.tag = file.name
             itemView.isSelected = isActive
-            tvProfileName.text = file.name
+            tvProfileName.text = ProfileNames.display(file.name)
             tvProfileStatus.text = if (isActive) "Активный · $label" else label
             tvProfileStatus.visibility = View.VISIBLE
 
@@ -1163,7 +1163,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(shareIntent, "Поделиться профилем ${file.name}"))
+            startActivity(Intent.createChooser(shareIntent, "Поделиться профилем ${ProfileNames.display(file.name)}"))
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка при экспорте: ${e.message}", Toast.LENGTH_SHORT).show()
         }
@@ -1232,7 +1232,7 @@ class MainActivity : AppCompatActivity() {
                 .putString("active_config_name", fileName)
                 .apply()
             configFile = file
-            binding.tvConfigName.text = fileName
+            binding.tvConfigName.text = ProfileNames.display(fileName)
         }
     }
 

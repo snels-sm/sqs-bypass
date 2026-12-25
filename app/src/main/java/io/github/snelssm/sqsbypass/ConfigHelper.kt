@@ -90,6 +90,10 @@ object ConfigHelper {
         }
 }
 
+object ProfileNames {
+    fun display(fileName: String): String = fileName.removeSuffix(".json")
+}
+
 object ProfileTransport {
     fun label(configJson: String): String {
         return try {

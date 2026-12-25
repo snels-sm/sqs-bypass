@@ -637,7 +637,7 @@ class DeployDialogFragment : DialogFragment() {
                 ?.putString("active_config_name", fileName)
                 ?.apply()
 
-            Toast.makeText(context, "Профиль $fileName успешно добавлен и выбран!", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Профиль ${ProfileNames.display(fileName)} успешно добавлен и выбран!", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(context, "Ошибка сохранения профиля: ${e.message}", Toast.LENGTH_SHORT).show()
         }
@@ -679,7 +679,7 @@ class DeployDialogFragment : DialogFragment() {
                 ?.putString("active_config_name", fileName)
                 ?.apply()
 
-            Toast.makeText(context, "Профиль $fileName добавлен и выбран", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Профиль ${ProfileNames.display(fileName)} добавлен и выбран", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(context, "Ошибка сохранения профиля: ${e.message}", Toast.LENGTH_SHORT).show()
         }
