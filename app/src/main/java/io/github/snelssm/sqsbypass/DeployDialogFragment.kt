@@ -63,9 +63,21 @@ class DeployDialogFragment : DialogFragment() {
     private lateinit var etYmqSecretKey: EditText
     private lateinit var etYmqQueueUp: EditText
     private lateinit var etYmqQueueDown: EditText
+    private lateinit var rgYmqMode: RadioGroup
+    private lateinit var layoutYmqPair: View
+    private lateinit var layoutYmqHybrid: View
+    private lateinit var etYmqClientHost: EditText
 
     // Queue name (not a URL) as accepted by the core's provisioning: <= 80 chars, letters/digits/_/-
     private val ymqQueueNameRegex = Regex("^[A-Za-z0-9_-]{1,80}$")
+
+    // The hybrid client speaks TLS to the owner's CDN or reverse proxy, so it needs a hostname with a
+    // certificate; a dotted IPv4 satisfies the hostname rule too and gets its own check and message
+    private val ipv4Regex = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+    private val hostnameRegex = Regex(
+        """^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$""",
+        RegexOption.IGNORE_CASE
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -121,6 +133,10 @@ class DeployDialogFragment : DialogFragment() {
         etYmqSecretKey = view.findViewById(R.id.etYmqSecretKey)
         etYmqQueueUp = view.findViewById(R.id.etYmqQueueUp)
         etYmqQueueDown = view.findViewById(R.id.etYmqQueueDown)
+        rgYmqMode = view.findViewById(R.id.rgYmqMode)
+        layoutYmqPair = view.findViewById(R.id.layoutYmqPair)
+        layoutYmqHybrid = view.findViewById(R.id.layoutYmqHybrid)
+        etYmqClientHost = view.findViewById(R.id.etYmqClientHost)
 
         // Load saved fields
         val prefs = context?.getSharedPreferences("deploy_prefs", android.content.Context.MODE_PRIVATE)
@@ -141,14 +157,19 @@ class DeployDialogFragment : DialogFragment() {
             etYmqSecretKey.setText(prefs.getString("ymq_secret", ""))
             etYmqQueueUp.setText(prefs.getString("ymq_up", ""))
             etYmqQueueDown.setText(prefs.getString("ymq_down", ""))
+            etYmqClientHost.setText(prefs.getString("ymq_client_host", ""))
         }
 
-        // Transport selector: restore the saved choice first, then react to user changes
+        // Transport and YMQ-mode selectors: restore the saved choices first, then react to user changes
         rgTransport.check(
             if (prefs?.getString("deploy_transport", "s3") == "ymq") R.id.rbTransportYmq else R.id.rbTransportS3
         )
+        rgYmqMode.check(
+            if (prefs?.getString("ymq_mode", "hybrid") == "pair") R.id.rbYmqPair else R.id.rbYmqHybrid
+        )
         applyTransport()
         rgTransport.setOnCheckedChangeListener { _, _ -> applyTransport() }
+        rgYmqMode.setOnCheckedChangeListener { _, _ -> applyYmqMode() }
 
         // Setup Buttons
         btnClose.setOnClickListener {
@@ -209,12 +230,22 @@ class DeployDialogFragment : DialogFragment() {
 
     private fun isYmqTransport(): Boolean = rgTransport.checkedRadioButtonId == R.id.rbTransportYmq
 
+    private fun isHybridMode(): Boolean = rgYmqMode.checkedRadioButtonId == R.id.rbYmqHybrid
+
     /** Shows the fields of the selected transport and keeps the step-2 subtitle in sync. */
     private fun applyTransport() {
         val isYmq = isYmqTransport()
         layoutStep2S3.visibility = if (isYmq) View.GONE else View.VISIBLE
         layoutStep2Ymq.visibility = if (isYmq) View.VISIBLE else View.GONE
         tvStepSub.text = if (isYmq) "Шаг 2 из 3: Настройка YMQ" else "Шаг 2 из 3: Настройка S3 Хранилища"
+        applyYmqMode()
+    }
+
+    /** Shows the hybrid form (client host) or the pair form (DOWN queue) of the selected YMQ mode. */
+    private fun applyYmqMode() {
+        val hybrid = isHybridMode()
+        layoutYmqHybrid.visibility = if (hybrid) View.VISIBLE else View.GONE
+        layoutYmqPair.visibility = if (hybrid) View.GONE else View.VISIBLE
     }
 
     private fun handleNext() {
@@ -304,7 +335,6 @@ class DeployDialogFragment : DialogFragment() {
         val accessKey = etYmqAccessKey.text.toString().trim()
         val secretKey = etYmqSecretKey.text.toString().trim()
         val queueUp = etYmqQueueUp.text.toString().trim()
-        val queueDown = etYmqQueueDown.text.toString().trim()
 
         if (accessKey.isEmpty()) {
             Toast.makeText(context, "Введите Access Key ID", Toast.LENGTH_SHORT).show()
@@ -318,6 +348,15 @@ class DeployDialogFragment : DialogFragment() {
             Toast.makeText(context, "Введите очередь UP (имя или URL)", Toast.LENGTH_SHORT).show()
             return false
         }
+        if (!queueNameIsValid(queueUp)) {
+            return false
+        }
+        if (isHybridMode()) {
+            return validateYmqClientHost()
+        }
+
+        // Pair mode: a second queue for the download direction
+        val queueDown = etYmqQueueDown.text.toString().trim()
         if (queueDown.isEmpty()) {
             Toast.makeText(context, "Введите очередь DOWN (имя или URL)", Toast.LENGTH_SHORT).show()
             return false
@@ -326,12 +365,31 @@ class DeployDialogFragment : DialogFragment() {
             Toast.makeText(context, "Очереди UP и DOWN должны быть разными", Toast.LENGTH_SHORT).show()
             return false
         }
-        // A full URL is taken as is; a bare name must satisfy the core's provisioning rules
-        for (queue in listOf(queueUp, queueDown)) {
-            if (!queue.contains("://") && !ymqQueueNameRegex.matches(queue)) {
-                Toast.makeText(context, "Имя очереди: до 80 символов, буквы, цифры, _ и -", Toast.LENGTH_SHORT).show()
-                return false
-            }
+        return queueNameIsValid(queueDown)
+    }
+
+    // A full URL is taken as is; a bare name must satisfy the core's provisioning rules
+    private fun queueNameIsValid(queue: String): Boolean {
+        if (queue.contains("://") || ymqQueueNameRegex.matches(queue)) {
+            return true
+        }
+        Toast.makeText(context, "Имя очереди: до 80 символов, буквы, цифры, _ и -", Toast.LENGTH_SHORT).show()
+        return false
+    }
+
+    private fun validateYmqClientHost(): Boolean {
+        val host = etYmqClientHost.text.toString().trim()
+        if (host.isEmpty()) {
+            Toast.makeText(context, "Введите адрес для клиента (домен CDN или VPS)", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (ipv4Regex.matches(host)) {
+            Toast.makeText(context, "Нужен домен с сертификатом, а не IP", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        if (!hostnameRegex.matches(host)) {
+            Toast.makeText(context, "Адрес для клиента: домен вида cdn.example.com", Toast.LENGTH_SHORT).show()
+            return false
         }
         return true
     }
@@ -350,14 +408,19 @@ class DeployDialogFragment : DialogFragment() {
         val clientId = etClientId.text.toString().trim()
 
         val isYmq = isYmqTransport()
+        val ymqMode = if (isHybridMode()) "hybrid" else "pair"
         val ymqRegion = etYmqRegion.text.toString().trim()
         val ymqEndpoint = etYmqEndpoint.text.toString().trim()
         val ymqAccess = etYmqAccessKey.text.toString().trim()
         val ymqSecret = etYmqSecretKey.text.toString().trim()
         val ymqUp = etYmqQueueUp.text.toString().trim()
-        val ymqDown = etYmqQueueDown.text.toString().trim()
+        // Hybrid uploads through one queue and downloads over a TLS stream from the client host
+        val ymqDown = if (ymqMode == "pair") etYmqQueueDown.text.toString().trim() else ""
+        val ymqClientHost = etYmqClientHost.text.toString().trim()
         // Client VLESS identity: generated here, baked into the server config by the install script
         val ymqUuid = if (isYmq) UUID.randomUUID().toString() else null
+        // The hybrid upload queue's per-client key: generated on the phone, known only to the phone and the server
+        val ymqHmacKey = if (isYmq && ymqMode == "hybrid") YmqDeploy.newHmacKey() else ""
 
         // Save fields to preferences
         context?.getSharedPreferences("deploy_prefs", android.content.Context.MODE_PRIVATE)
@@ -379,6 +442,8 @@ class DeployDialogFragment : DialogFragment() {
             ?.putString("ymq_secret", etYmqSecretKey.text.toString().trim())
             ?.putString("ymq_up", etYmqQueueUp.text.toString().trim())
             ?.putString("ymq_down", etYmqQueueDown.text.toString().trim())
+            ?.putString("ymq_mode", ymqMode)
+            ?.putString("ymq_client_host", ymqClientHost)
             ?.apply()
 
         tvConsoleLog.text = "Запуск развертывания...\nПодключение к $vpsIp:$vpsPort по SSH...\n"
@@ -386,6 +451,8 @@ class DeployDialogFragment : DialogFragment() {
         deployJob = deployScope.launch {
             var success = false
             var vlessEncryption: String? = null
+            // Hybrid: the queue URL the server resolved itself (the client may not provision)
+            var queueUrl: String? = null
             withContext(Dispatchers.IO) {
                 var session: Session? = null
                 var channel: ChannelExec? = null
@@ -402,9 +469,9 @@ class DeployDialogFragment : DialogFragment() {
                         YmqDeploy.installScript(
                             requireContext(),
                             mapOf(
-                                "VLESS_UUID" to ymqUuid!!, "YMQ_MODE" to "pair",
+                                "VLESS_UUID" to ymqUuid!!, "YMQ_MODE" to ymqMode,
                                 "QUEUE_UP" to ymqUp, "QUEUE_DOWN" to ymqDown,
-                                "HMAC_KEY" to "", "REGION" to ymqRegion,
+                                "HMAC_KEY" to ymqHmacKey, "REGION" to ymqRegion,
                                 "ENDPOINT" to ymqEndpoint, "ACCESS_KEY" to ymqAccess,
                                 "SECRET_KEY" to ymqSecret
                             )
@@ -433,15 +500,15 @@ class DeployDialogFragment : DialogFragment() {
                     var line: String?
                     while (reader.readLine().also { line = it } != null) {
                         val consoleLine = line!!
-                        // The server hands the client key back as a hidden marker line
-                        if (consoleLine.startsWith("=== VLESS_ENCRYPTION ===")) {
-                            vlessEncryption = consoleLine.removePrefix("=== VLESS_ENCRYPTION ===").trim()
-                        }
+                        // The server hands the client key and the resolved queue URL back as hidden marker lines
+                        YmqDeploy.parseMarker(listOf(consoleLine), "VLESS_ENCRYPTION")?.let { vlessEncryption = it }
+                        YmqDeploy.parseMarker(listOf(consoleLine), "QUEUE_URL")?.let { queueUrl = it }
                         if (consoleLine.contains("=== DEPLOYMENT_SUCCESS ===")) {
                             success = true
                         }
-                        // `=== VLESS_*` lines carry key material: captured above, never shown on screen
-                        if (!consoleLine.startsWith("=== VLESS_")) {
+                        // `=== VLESS_*` and `=== QUEUE_URL ===` lines carry key material: captured above,
+                        // never shown on screen; everything else (the PROXY_HINT block included) is shown
+                        if (!consoleLine.startsWith("=== VLESS_") && !consoleLine.startsWith("=== QUEUE_URL ===")) {
                             updateLog(consoleLine)
                         }
                     }
@@ -474,10 +541,18 @@ class DeployDialogFragment : DialogFragment() {
             btnClose.visibility = View.VISIBLE
             btnNext.visibility = View.VISIBLE
 
-            // A YMQ deployment is only complete once the server returned the VLESS encryption
+            // A YMQ deployment is only complete once the server returned the VLESS encryption;
+            // hybrid also needs the resolved queue URL (a full URL typed by the user is taken as is)
             if (success && isYmq && vlessEncryption.isNullOrBlank()) {
                 updateLog("\nОшибка: сервер не вернул VLESS encryption")
                 success = false
+            }
+            if (success && isYmq && ymqMode == "hybrid" && queueUrl == null) {
+                queueUrl = ymqUp.takeIf { it.contains("://") }
+                if (queueUrl == null) {
+                    updateLog("\nОшибка: сервер не вернул URL очереди (QUEUE_URL)")
+                    success = false
+                }
             }
 
             if (success) {
@@ -485,11 +560,15 @@ class DeployDialogFragment : DialogFragment() {
                 btnNext.text = "Готово"
                 if (isYmq) {
                     createYmqClientProfile(
+                        mode = ymqMode,
                         vpsIp = vpsIp,
+                        clientHost = ymqClientHost,
                         uuid = ymqUuid!!,
                         vlessEncryption = vlessEncryption!!,
                         up = ymqUp,
                         down = ymqDown,
+                        queueUrl = queueUrl,
+                        hmacKey = ymqHmacKey,
                         region = ymqRegion,
                         endpoint = ymqEndpoint,
                         accessKey = ymqAccess,
@@ -644,11 +723,15 @@ class DeployDialogFragment : DialogFragment() {
     }
 
     private fun createYmqClientProfile(
+        mode: String,
         vpsIp: String,
+        clientHost: String,
         uuid: String,
         vlessEncryption: String,
         up: String,
         down: String,
+        queueUrl: String?,
+        hmacKey: String,
         region: String,
         endpoint: String,
         accessKey: String,
@@ -660,17 +743,33 @@ class DeployDialogFragment : DialogFragment() {
                 configsDir.mkdirs()
             }
             val fileName = YmqDeploy.profileFileName(up)
-            val profile = YmqDeploy.clientProfile(
-                vpsIp = vpsIp,
-                uuid = uuid,
-                encryption = vlessEncryption,
-                up = up,
-                down = down,
-                region = region,
-                endpoint = endpoint,
-                accessKey = accessKey,
-                secretKey = secretKey
-            )
+            // Hybrid: upload through the resolved queue URL + the per-client key, download as a TLS
+            // stream from the client host; pair: the two-queue profile talking to the VPS directly
+            val profile = if (mode == "hybrid") {
+                YmqDeploy.hybridClientProfile(
+                    clientHost = clientHost,
+                    uuid = uuid,
+                    encryption = vlessEncryption,
+                    queueUrl = checkNotNull(queueUrl) { "hybrid profile needs the resolved queue URL" },
+                    hmacKey = hmacKey,
+                    region = region,
+                    endpoint = endpoint,
+                    accessKey = accessKey,
+                    secretKey = secretKey
+                )
+            } else {
+                YmqDeploy.clientProfile(
+                    vpsIp = vpsIp,
+                    uuid = uuid,
+                    encryption = vlessEncryption,
+                    up = up,
+                    down = down,
+                    region = region,
+                    endpoint = endpoint,
+                    accessKey = accessKey,
+                    secretKey = secretKey
+                )
+            }
             File(configsDir, fileName).writeText(profile)
 
             // Select the new profile so the next connect uses it without a tap on the list

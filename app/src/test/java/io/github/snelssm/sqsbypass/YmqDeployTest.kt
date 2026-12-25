@@ -4,6 +4,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,6 +92,35 @@ class YmqDeployTest {
         assertNull(YmqDeploy.parseMarker(empty, "VLESS_ENCRYPTION"))
         assertNull(YmqDeploy.parseMarker(lines, "NO_SUCH_MARKER"))
         assertNull(YmqDeploy.parseMarker(listOf("noise === VLESS_ENCRYPTION === value"), "VLESS_ENCRYPTION"))
+    }
+
+    @Test
+    fun parseMarkerReadsTheRecordedHybridRun() {
+        // Redacted console output of a real hybrid deployment (todo 13, docker stand): the marker
+        // lines keep their shape, the secrets are placeholders
+        val fixture = javaClass.getResourceAsStream("/fixture-hybrid.out")!!.bufferedReader().use { it.readText() }
+        val lines = fixture.lines()
+
+        // The script accepts the poller line only when it ends in /<queue name>, so the URL handed to
+        // the phone must resolve to the queue the script waited for
+        val queueName = Regex("Ожидание URL очереди (\\S+) ").find(fixture)!!.groupValues[1]
+        val queueUrl = YmqDeploy.parseMarker(lines, "QUEUE_URL")
+        assertNotNull(queueUrl)
+        assertTrue(queueUrl!!.startsWith("https://message-queue.api.cloud.yandex.net/"))
+        assertTrue(queueUrl.endsWith("/$queueName"))
+
+        assertNotNull(YmqDeploy.parseMarker(lines, "VLESS_ENCRYPTION"))
+        assertNotNull(YmqDeploy.parseMarker(lines, "VLESS_UUID"))
+        // Bare markers: the success line and the hint block carry nothing after the tag
+        assertNull(YmqDeploy.parseMarker(lines, "DEPLOYMENT_SUCCESS"))
+        assertNull(YmqDeploy.parseMarker(lines, "PROXY_HINT"))
+        assertNull(YmqDeploy.parseMarker(lines, "NO_SUCH_MARKER"))
+
+        // The PROXY_HINT block the wizard shows: five lines between its marker and the success marker
+        val hintStart = lines.indexOf("=== PROXY_HINT ===")
+        val successIndex = lines.indexOf("=== DEPLOYMENT_SUCCESS ===")
+        assertEquals(5, successIndex - hintStart - 1)
+        assertTrue(lines[hintStart + 1].startsWith("Caddy"))
     }
 
     @Test
