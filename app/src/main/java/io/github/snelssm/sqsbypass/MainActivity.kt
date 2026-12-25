@@ -167,14 +167,6 @@ class MainActivity : AppCompatActivity() {
             dialog.show(supportFragmentManager, "deploy_dialog")
         }
 
-        binding.btnTelegramChannel.setOnClickListener {
-            openUrl("https://t.me/darkbitVPN")
-        }
-
-        binding.btnTelegramBot.setOnClickListener {
-            openUrl("https://t.me/darkbitVPN_bot")
-        }
-
         // Setup Bottom Navigation
         binding.bottomNavigation.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -283,7 +275,6 @@ class MainActivity : AppCompatActivity() {
 
         updateUI(connected = false)
         checkPrivacyDisclosure()
-        checkFirstLaunchGreeting()
         checkForUpdates()
         handleExternalConfigIntent(intent)
 
@@ -877,7 +868,7 @@ class MainActivity : AppCompatActivity() {
             • Вы можете разорвать соединение в любой момент внутри приложения.
             
             Полная политика конфиденциальности доступна по ссылке:
-            https://telegra.ph/Darkbit-Bypass-Privacy-Policy-06-13
+            https://github.com/snels-sm/sqs-bypass/blob/main/privacy_policy.md
             
             Нажимая «Принять», вы подтверждаете свое согласие и разрешаете приложению запускать службу VPN.
         """.trimIndent()
@@ -903,45 +894,6 @@ class MainActivity : AppCompatActivity() {
             android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS)
             movementMethod = android.text.method.LinkMovementMethod.getInstance()
         }
-    }
-
-    private fun checkFirstLaunchGreeting() {
-        val prefs = getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-        val greetingShown = prefs.getBoolean("greeting_shown", false)
-        if (!greetingShown) {
-            showGreetingDialog()
-        }
-    }
-
-    private fun showGreetingDialog() {
-        val message = """
-            Добро пожаловать в S3 Bypass!
-            
-            Для работы приложения вам понадобятся конфигурационные профили. 
-            
-            Инструкции по настройке и получению конфигураций можно найти в нашем официальном Telegram-боте.
-        """.trimIndent()
-
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Настройка соединения")
-            .setMessage(message)
-            .setPositiveButton("Открыть Telegram") { dialog, _ ->
-                getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("greeting_shown", true)
-                    .apply()
-                dialog.dismiss()
-                openUrl("https://t.me/darkbitVPN_bot")
-            }
-            .setNegativeButton("Позже") { dialog, _ ->
-                getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("greeting_shown", true)
-                    .apply()
-                dialog.dismiss()
-            }
-            .setCancelable(false)
-            .show()
     }
 
     private fun triggerConfigImport() {
