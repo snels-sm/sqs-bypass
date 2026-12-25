@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="28dp"
-                    android:text="S3"
+                    android:text="SQS"
                     android:textColor="@color/text_primary"
                     android:textSize="28sp"
                     android:letterSpacing="0.4"
