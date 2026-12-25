@@ -75,7 +75,6 @@ object LogFormatter {
         Triple(Regex("no SYN-ACK from server", RegexOption.IGNORE_CASE), "Сервер не ответил через очередь YMQ — проверьте, что сервер запущен и очереди совпадают", LogLevel.ERROR),
         Triple(Regex("failed to send SYN", RegexOption.IGNORE_CASE), "Не удалось отправить SYN в очередь", LogLevel.ERROR),
         Triple(Regex("failed to build the queue client", RegexOption.IGNORE_CASE), "Не удалось подключиться к сервису очередей — проверьте ключи, регион и endpoint", LogLevel.ERROR),
-        Triple(Regex("failed to (get|create|raise|read|set)", RegexOption.IGNORE_CASE), "Не удалось настроить очереди", LogLevel.ERROR),
         // hybrid ymq download-stream events (httpstream.go, dialer.go, conn.go); must precede the generic "is torn down" rule.
         Triple(Regex("a plain http download stream is allowed to loopback only", RegexOption.IGNORE_CASE), "Гибридному клиенту нужен https: укажите домен с сертификатом, а не IP", LogLevel.ERROR),
         Triple(Regex("download GET to .* returned status", RegexOption.IGNORE_CASE), "Сервер ответил на запрос download-стрима ошибкой — проверьте путь и hmacKey", LogLevel.ERROR),
@@ -88,6 +87,7 @@ object LogFormatter {
         Triple(Regex("SYN resent for conn", RegexOption.IGNORE_CASE), "SYN отправлен повторно — ждём ответ сервера", LogLevel.INFO),
         Triple(Regex("waiting for the download stream and its SYN-ACK", RegexOption.IGNORE_CASE), "Открываем download-стрим и ждём SYN-ACK…", LogLevel.INFO),
         Triple(Regex("download stream of conn .* ended after the FIN", RegexOption.IGNORE_CASE), "Download-стрим закрыт сервером", LogLevel.INFO),
+        Triple(Regex("failed to (get|create|raise|read|set)", RegexOption.IGNORE_CASE), "Не удалось настроить очереди", LogLevel.ERROR),
         Triple(Regex("is torn down|connection reset|the peer reset", RegexOption.IGNORE_CASE), "Соединение YMQ закрыто", LogLevel.WARNING),
         Triple(Regex("created queue", RegexOption.IGNORE_CASE), "Очередь YMQ создана", LogLevel.SUCCESS),
         Triple(Regex("MessageRetentionPeriod raised", RegexOption.IGNORE_CASE), "Время жизни сообщений очереди увеличено", LogLevel.INFO),

@@ -66,6 +66,15 @@ class LogFormatterTest {
     }
 
     @Test
+    fun downloadGetFailedWithTransportReadErrorWinsOverPairRule() {
+        val entry = parse(
+            "2026/12/25 10:00:00 [Error] transport/internet/ymq: ymq: download GET to https://x/rest/stream/t failed. net/http: Transport failed to read from server: unexpected EOF"
+        )
+        assertEquals(LogLevel.ERROR, entry!!.level)
+        assertEquals("Не удалось открыть download-стрим — проверьте домен, CDN и сертификат", entry.message)
+    }
+
+    @Test
     fun unmatchedYmqLineFallsThroughToGenericRules() {
         // A ymq line matching no specific hybrid rule must not produce an entry:
         // it contains no [Error]/[Warning] marker and no generic rule match.
