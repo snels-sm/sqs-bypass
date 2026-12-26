@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -17,7 +17,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import com.darkbit.bypass.databinding.ActivityMainBinding
+import io.github.snelssm.sqsbypass.databinding.ActivityMainBinding
 import androidx.appcompat.app.AlertDialog
 import android.widget.TextView
 import android.widget.LinearLayout
@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
             val file = File(File(filesDir, "configs"), activeName)
             if (file.exists()) {
                 configFile = file
-                binding.tvConfigName.text = activeName
+                binding.tvConfigName.text = ProfileNames.display(activeName)
             } else {
                 binding.tvConfigName.text = "Выбрать конфиг"
                 configFile = null
@@ -158,21 +158,13 @@ class MainActivity : AppCompatActivity() {
                             ?.takeIf { it.exists() }
                             ?.let {
                                 configFile = it
-                                binding.tvConfigName.text = it.name
+                                binding.tvConfigName.text = ProfileNames.display(it.name)
                             }
                         populateProfiles()
                     }
                 }
             }
             dialog.show(supportFragmentManager, "deploy_dialog")
-        }
-
-        binding.btnTelegramChannel.setOnClickListener {
-            openUrl("https://t.me/darkbitVPN")
-        }
-
-        binding.btnTelegramBot.setOnClickListener {
-            openUrl("https://t.me/darkbitVPN_bot")
         }
 
         // Setup Bottom Navigation
@@ -283,7 +275,6 @@ class MainActivity : AppCompatActivity() {
 
         updateUI(connected = false)
         checkPrivacyDisclosure()
-        checkFirstLaunchGreeting()
         checkForUpdates()
         handleExternalConfigIntent(intent)
 
@@ -762,7 +753,7 @@ class MainActivity : AppCompatActivity() {
             // Set as active
             setActiveConfig(destFile.name)
             appendProfileOrder(destFile.name)
-            Toast.makeText(this, "Конфиг '${destFile.name}' добавлен", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Конфиг '${ProfileNames.display(destFile.name)}' добавлен", Toast.LENGTH_SHORT).show()
             populateProfiles()
 
         } catch (e: Exception) {
@@ -870,14 +861,14 @@ class MainActivity : AppCompatActivity() {
         val message = """
             Для работы приложения необходимо предоставить согласие на использование службы VPN.
             
-            S3 Bypass использует службу Android VpnService для безопасного туннелирования сетевого трафика. Это шифрует ваши данные и защищает вашу конфиденциальность в сети.
+            SQS Bypass использует службу Android VpnService для безопасного туннелирования сетевого трафика. Это шифрует ваши данные и защищает вашу конфиденциальность в сети.
             
             Важная информация:
             • Приложение не собирает, не анализирует и не передает третьим лицам ваш трафик или личные данные.
             • Вы можете разорвать соединение в любой момент внутри приложения.
             
             Полная политика конфиденциальности доступна по ссылке:
-            https://telegra.ph/Darkbit-Bypass-Privacy-Policy-06-13
+            https://github.com/snels-sm/sqs-bypass/blob/main/privacy_policy.md
             
             Нажимая «Принять», вы подтверждаете свое согласие и разрешаете приложению запускать службу VPN.
         """.trimIndent()
@@ -903,45 +894,6 @@ class MainActivity : AppCompatActivity() {
             android.text.util.Linkify.addLinks(this, android.text.util.Linkify.WEB_URLS)
             movementMethod = android.text.method.LinkMovementMethod.getInstance()
         }
-    }
-
-    private fun checkFirstLaunchGreeting() {
-        val prefs = getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-        val greetingShown = prefs.getBoolean("greeting_shown", false)
-        if (!greetingShown) {
-            showGreetingDialog()
-        }
-    }
-
-    private fun showGreetingDialog() {
-        val message = """
-            Добро пожаловать в S3 Bypass!
-            
-            Для работы приложения вам понадобятся конфигурационные профили. 
-            
-            Инструкции по настройке и получению конфигураций можно найти в нашем официальном Telegram-боте.
-        """.trimIndent()
-
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("Настройка соединения")
-            .setMessage(message)
-            .setPositiveButton("Открыть Telegram") { dialog, _ ->
-                getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("greeting_shown", true)
-                    .apply()
-                dialog.dismiss()
-                openUrl("https://t.me/darkbitVPN_bot")
-            }
-            .setNegativeButton("Позже") { dialog, _ ->
-                getSharedPreferences("vpn_prefs", MODE_PRIVATE)
-                    .edit()
-                    .putBoolean("greeting_shown", true)
-                    .apply()
-                dialog.dismiss()
-            }
-            .setCancelable(false)
-            .show()
     }
 
     private fun triggerConfigImport() {
@@ -991,7 +943,7 @@ class MainActivity : AppCompatActivity() {
             val label = ProfileTransport.label(file.readText())
             itemView.tag = file.name
             itemView.isSelected = isActive
-            tvProfileName.text = file.name
+            tvProfileName.text = ProfileNames.display(file.name)
             tvProfileStatus.text = if (isActive) "Активный · $label" else label
             tvProfileStatus.visibility = View.VISIBLE
 
@@ -1211,7 +1163,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(shareIntent, "Поделиться профилем ${file.name}"))
+            startActivity(Intent.createChooser(shareIntent, "Поделиться профилем ${ProfileNames.display(file.name)}"))
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка при экспорте: ${e.message}", Toast.LENGTH_SHORT).show()
         }
@@ -1280,7 +1232,7 @@ class MainActivity : AppCompatActivity() {
                 .putString("active_config_name", fileName)
                 .apply()
             configFile = file
-            binding.tvConfigName.text = fileName
+            binding.tvConfigName.text = ProfileNames.display(fileName)
         }
     }
 
@@ -1307,10 +1259,10 @@ class MainActivity : AppCompatActivity() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
-                val url = java.net.URL("https://api.github.com/repos/SpaceNeuroX/s3-bypass/releases/latest")
+                val url = java.net.URL("https://api.github.com/repos/snels-sm/sqs-bypass/releases/latest")
                 val connection = url.openConnection() as java.net.HttpURLConnection
                 connection.requestMethod = "GET"
-                connection.setRequestProperty("User-Agent", "S3-Bypass-Android-App")
+                connection.setRequestProperty("User-Agent", "SQS-Bypass-Android-App")
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
 

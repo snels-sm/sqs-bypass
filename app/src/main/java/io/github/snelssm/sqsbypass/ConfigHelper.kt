@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -88,6 +88,10 @@ object ConfigHelper {
                 }
             )
         }
+}
+
+object ProfileNames {
+    fun display(fileName: String): String = fileName.removeSuffix(".json")
 }
 
 object ProfileTransport {

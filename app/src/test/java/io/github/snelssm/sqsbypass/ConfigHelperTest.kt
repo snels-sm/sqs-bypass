@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

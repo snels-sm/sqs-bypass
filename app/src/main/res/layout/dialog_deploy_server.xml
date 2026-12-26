@@ -334,6 +334,49 @@
                         android:textSize="13sp"
                         android:layout_marginBottom="16dp" />
 
+                    <!-- YMQ mode selector (same segmented style as rgTransport) -->
+                    <RadioGroup
+                        android:id="@+id/rgYmqMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:background="@drawable/bg_log_filter_group"
+                        android:padding="4dp"
+                        android:minHeight="48dp"
+                        android:layout_marginBottom="16dp">
+
+                        <RadioButton
+                            android:id="@+id/rbYmqHybrid"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_log_filter_option"
+                            android:button="@null"
+                            android:checked="true"
+                            android:gravity="center"
+                            android:minHeight="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Гибрид (очередь + стрим через CDN или proxy)"
+                            android:textColor="@color/log_filter_text"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium" />
+
+                        <RadioButton
+                            android:id="@+id/rbYmqPair"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_log_filter_option"
+                            android:button="@null"
+                            android:gravity="center"
+                            android:minHeight="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="Пара очередей"
+                            android:textColor="@color/log_filter_text"
+                            android:textSize="13sp"
+                            android:fontFamily="sans-serif-medium" />
+                    </RadioGroup>
+
                     <!-- YMQ Region -->
                     <EditText
                         android:id="@+id/etYmqRegion"
@@ -415,21 +458,62 @@
                         android:layout_marginBottom="12dp"
                         android:importantForAutofill="no"/>
 
-                    <!-- YMQ Queue DOWN -->
-                    <EditText
-                        android:id="@+id/etYmqQueueDown"
+                    <!-- Pair mode: the DOWN queue -->
+                    <LinearLayout
+                        android:id="@+id/layoutYmqPair"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:background="@drawable/profile_item_bg"
-                        android:paddingHorizontal="16dp"
-                        android:hint="Очередь DOWN: имя или полный URL"
-                        android:textColorHint="@color/text_muted"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:inputType="text"
-                        android:maxLines="1"
-                        android:layout_marginBottom="12dp"
-                        android:importantForAutofill="no"/>
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="visible">
+
+                        <!-- YMQ Queue DOWN -->
+                        <EditText
+                            android:id="@+id/etYmqQueueDown"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:background="@drawable/profile_item_bg"
+                            android:paddingHorizontal="16dp"
+                            android:hint="Очередь DOWN: имя или полный URL"
+                            android:textColorHint="@color/text_muted"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:layout_marginBottom="12dp"
+                            android:importantForAutofill="no"/>
+                    </LinearLayout>
+
+                    <!-- Hybrid mode: the address the client's download stream comes through -->
+                    <LinearLayout
+                        android:id="@+id/layoutYmqHybrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <!-- Client host: CDN or VPS domain -->
+                        <EditText
+                            android:id="@+id/etYmqClientHost"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:background="@drawable/profile_item_bg"
+                            android:paddingHorizontal="16dp"
+                            android:hint="Адрес для клиента: домен CDN или VPS (например, cdn.example.com)"
+                            android:textColorHint="@color/text_muted"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:inputType="textUri"
+                            android:maxLines="1"
+                            android:layout_marginBottom="12dp"
+                            android:importantForAutofill="no"/>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Сервер принимает download-стрим на 127.0.0.1:18443 - настройте reverse-proxy (блок в README). Ключ hmacKey создаётся автоматически."
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

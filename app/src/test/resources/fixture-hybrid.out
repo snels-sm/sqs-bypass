@@ -1,0 +1,43 @@
+=== [1/6] Установка зависимостей ===
+Hit:1 http://deb.debian.org/debian trixie InRelease
+Hit:2 http://deb.debian.org/debian trixie-updates InRelease
+Hit:3 http://deb.debian.org/debian-security trixie-security InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+wget is already the newest version (1.25.0-2).
+ca-certificates is already the newest version (20250419+deb13u1).
+unzip is already the newest version (6.0-29+deb13u1).
+curl is already the newest version (8.14.1-2+deb13u7).
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+=== [2/6] Загрузка Xray с транспортом ymq (xray-sqs v26.11.9-ymq.2) ===
+Ядро Xray установлено: Xray 26.11.9 (Xray, Penetrates Everything.) f8dff05 (go1.27.5 linux/amd64)
+=== [3/6] Генерация пары VLESS encryption/decryption ===
+Пара VLESS encryption/decryption получена (первая пара).
+=== [4/6] Создание конфигурации сервера ===
+Файл config.json сохранен.
+Проверка конфигурации ядром (xray run -test)...
+Xray 26.11.9 (Xray, Penetrates Everything.) f8dff05 (go1.27.5 linux/amd64)
+A unified platform for anti-censorship.
+2026/12/25 13:14:59.472646 [Info] infra/conf/serial: Reading config: &{Name:/usr/local/etc/xray-ymq/config.json Format:json}
+Configuration OK.
+Конфигурация корректна.
+useradd: user 'xray' already exists
+=== [5/6] Создание и запуск системной службы Systemd ===
+Перезапуск Systemd и старт xray-ymq...
+=== [6/6] Проверка статуса службы ===
+Служба xray-ymq успешно запущена и работает.
+Ожидание URL очереди bypass-qa-hybrid-05a8c4 в журнале xray-ymq (до 60 с)...
+Проверка stream-слушателя 127.0.0.1:18443 (до 30 с)...
+=== QUEUE_URL ===https://message-queue.api.cloud.yandex.net/<redacted>/bypass-qa-hybrid-05a8c4
+=== VLESS_ENCRYPTION ===<redacted>
+=== VLESS_UUID ===<redacted>
+=== PROXY_HINT ===
+Caddy (site block for your domain):
+handle /rest/stream/* { reverse_proxy 127.0.0.1:18443 { flush_interval -1 } }
+nginx (inside the server block):
+location /rest/stream/ { proxy_pass http://127.0.0.1:18443; proxy_http_version 1.1; proxy_set_header Connection ""; proxy_buffering off; proxy_cache off; proxy_read_timeout 3600s; }
+The proxy must pass the path untouched, never buffer, keep idle >= 60 s and wait >= 15 s for the first byte.
+=== DEPLOYMENT_SUCCESS ===
+rc=0

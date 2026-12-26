@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater

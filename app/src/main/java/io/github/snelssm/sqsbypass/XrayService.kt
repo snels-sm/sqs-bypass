@@ -1,4 +1,4 @@
-package com.darkbit.bypass
+package io.github.snelssm.sqsbypass
 
 import android.app.*
 import android.content.Intent
@@ -26,9 +26,9 @@ class XrayService : VpnService() {
     companion object {
         const val TAG = "XrayService"
         const val NOTIFICATION_ID = 1
-        const val CHANNEL_ID = "darkbit_channel"
-        const val ACTION_START = "com.darkbit.bypass.START"
-        const val ACTION_STOP = "com.darkbit.bypass.STOP"
+        const val CHANNEL_ID = "sqsbypass_channel"
+        const val ACTION_START = "io.github.snelssm.sqsbypass.START"
+        const val ACTION_STOP = "io.github.snelssm.sqsbypass.STOP"
         const val EXTRA_CONNECTION_MODE = "connection_mode"
         const val MODE_VPN = "vpn"
         const val MODE_PROXY = "proxy"
@@ -137,7 +137,7 @@ class XrayService : VpnService() {
                         .addDnsServer("2001:4860:4860::8888")
                         .addRoute("0.0.0.0", 0)
                         .addRoute("::", 0)
-                        .setSession("Darkbit Bypass")
+                        .setSession("SQS Bypass")
                         .setMtu(1500)
 
                     val prefs = getSharedPreferences("vpn_prefs", MODE_PRIVATE)
@@ -407,7 +407,7 @@ class XrayService : VpnService() {
                 getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Darkbit Bypass VPN статус"
+                description = "SQS Bypass VPN статус"
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java)

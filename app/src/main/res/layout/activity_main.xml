@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="28dp"
-                    android:text="S3"
+                    android:text="SQS"
                     android:textColor="@color/text_primary"
                     android:textSize="28sp"
                     android:letterSpacing="0.4"
@@ -167,7 +167,7 @@
                         android:alpha="0.07"
                         android:background="@drawable/glow_circle" />
 
-                    <com.darkbit.bypass.PowerButton
+                    <io.github.snelssm.sqsbypass.PowerButton
                         android:id="@+id/btnPower"
                         android:layout_width="188dp"
                         android:layout_height="188dp"
@@ -933,7 +933,7 @@
                     android:id="@+id/tvAboutAppName"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="S3 BYPASS"
+                    android:text="SQS BYPASS"
                     android:textColor="@color/text_primary"
                     android:textSize="24sp"
                     android:textStyle="bold"
@@ -947,56 +947,6 @@
                     android:textColor="@color/text_muted"
                     android:textSize="14sp"
                     android:layout_marginTop="8dp" />
-
-                <LinearLayout
-                    android:id="@+id/btnTelegramChannel"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:background="@drawable/tg_link_bg"
-                    android:paddingVertical="16dp"
-                    android:layout_marginTop="48dp"
-                    android:clickable="true"
-                    android:focusable="true">
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_telegram"
-                        android:layout_marginEnd="8dp" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Официальный канал"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btnTelegramBot"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center"
-                    android:background="@drawable/tg_link_bg"
-                    android:paddingVertical="16dp"
-                    android:layout_marginTop="16dp"
-                    android:clickable="true"
-                    android:focusable="true">
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_telegram"
-                        android:layout_marginEnd="8dp" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Бот с профилями"
-                        android:textColor="@color/accent_cyan"
-                        android:textSize="14sp"
-                        android:fontFamily="sans-serif-medium" />
-                </LinearLayout>
 
             </LinearLayout>
         </ScrollView>
